@@ -4,7 +4,7 @@ Donate link: https://donate.stripe.com/4gw2bB2Pzdjd8mYfYZ
 Tags: woo product table, wc product table, woo table, woocommerce product table, product table
 Requires at least: 6.2
 Tested up to: 7.1
-Stable tag: 6.1.5
+Stable tag: 6.1.7
 Requires PHP: 7.4
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
@@ -307,6 +307,11 @@ You can easily show specific category products. While creating new table click o
 10. Template Selection list on Dashboard
 
 == Changelog ==
+
+= 6.1.7 =
+* New: Live Preview added.
+* Update: Dashboard design updated.
+* Code optimized.
 
 = 6.1.5 =
 * Try live demo link updated to new demo site.

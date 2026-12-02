@@ -27,8 +27,9 @@ $columns_array = apply_filters( 'wpto_final_column_arr', $columns_array );
             }
         }
         $readOnly = ( $keyword == 'check' ? 'readonly' : false );
+        $is_custom_col = in_array( $keyword, $additional_collumn ) ? 'wpt-custom-column-item' : '';
     ?>
-    <li class="wpt_sortable_peritem <?php echo esc_attr( $enabled_class ); ?> column_keyword_<?php echo esc_attr( $keyword ); ?>">
+    <li class="wpt_sortable_peritem <?php echo esc_attr( $enabled_class ); ?> <?php echo esc_attr( $is_custom_col ); ?> column_keyword_<?php echo esc_attr( $keyword ); ?>">
         <span title="<?php esc_attr_e( 'Move Handle', 'woo-product-table' );?>" class="handle"></span>
         <div class="wpt_shortable_data">
             <input placeholder="<?php echo esc_attr( $keyword ); ?>" 
@@ -54,61 +55,53 @@ $columns_array = apply_filters( 'wpto_final_column_arr', $columns_array );
                 <i><?php echo esc_html( $type_name); ?> </i>: 
             <?php } echo esc_html( $keyword ); ?>
             </span>
-            <?php 
             
-            if( in_array($keyword,$additional_collumn) ){
-            ?>
-                <span title='Remove this Column' onclick="return confirm('Deleting this Column\nAre you sure?');" class='wpt_column_cross'>X</span>
-            <?php
+            
+            <?php 
+            ob_start();
+            $current_colum_settings = $column_settings[$keyword] ?? array();
+            /**
+             * @Hook wpto_column_basic_form global hook for All column
+             * and it will show always automatically
+             * 
+             * Used in free version at 
+             * wpml/admin-area.php to show Language Field based on WPML plugin.
+             * 
+             * 
+             * @since 3.1.5.0
+             * @author Saiful Islam <codersaiful@gmail.com>
+             */
+            do_action( 'wpto_column_basic_form' , $keyword, $_device_name, $current_colum_settings, $column_settings, $columns_array, $updated_columns_array, $post, $additional_data );
+
+            /**
+             * Adding Extra Features Based on Specific keyword
+             * 
+             * *****************************
+             * @HOOKED at includes/functions.php
+             * wpto_column_setting_form_thumbnails wpt_thumbnails_column_add 10,2
+             */
+            do_action( 'wpto_column_setting_form_' . $keyword, $_device_name, $column_settings, $columns_array, $updated_columns_array, $post, $additional_data ); 
+            $single_extra_content = ob_get_clean();
+            if( !empty( trim( $single_extra_content ) ) ){
+                echo '<div class="wpt_column_setting_single_extra">' . $single_extra_content . '</div>';
             }
             ?>
-            
-            
-            <div class="wpt_column_setting_single_extra">
-
-                <?php 
-                $current_colum_settings = $column_settings[$keyword] ?? array();
-                /**
-                 * @Hook wpto_column_basic_form global hook for All column
-                 * and it will show always automatically
-                 * 
-                 * Used in free version at 
-                 * wpml/admin-area.php to show Language Field based on WPML plugin.
-                 * 
-                 * 
-                 * @since 3.1.5.0
-                 * @author Saiful Islam <codersaiful@gmail.com>
-                 */
-                do_action( 'wpto_column_basic_form' , $keyword, $_device_name, $current_colum_settings, $column_settings, $columns_array, $updated_columns_array, $post, $additional_data );
-
-                /**
-                 * Adding Extra Features Based on Specific keyword
-                 * 
-                 * *****************************
-                 * @HOOKED at includes/functions.php
-                 * wpto_column_setting_form_thumbnails wpt_thumbnails_column_add 10,2
-                 */
-                do_action( 'wpto_column_setting_form_' . $keyword, $_device_name, $column_settings, $columns_array, $updated_columns_array, $post, $additional_data ); ?>
-            </div>
             <span data-key="<?php echo esc_attr( $keyword ); ?>" class="extra_all_on_off on_now"><i class="on_off_icon"></i>Expand</span>
-            <div class="wpt_column_setting_extra column_setting_form-default for_all extra_all_<?php echo esc_attr( $keyword ); ?>" data-wpt_column_setting_extra="extra_all_<?php echo esc_attr( $keyword ); ?>">
-                <?php do_action( 'wpto_column_setting_form_inside_' . $keyword, $_device_name, $column_settings, $columns_array, $updated_columns_array, $post, $additional_data ); ?>
-                <?php 
-                /**
-                 * Adding Extra Feature based on action hook
-                 * 
-                 * *******************************
-                 * @HOOKED at includes/functions.php
-                 * wpt_column_add_extra_items 10,7
-                 * wpt_column_tag_for_all 10,3 
-                 */
-                
-                do_action( 'wpto_column_setting_form', $keyword, $_device_name, $column_settings, $columns_array, $updated_columns_array, $post, $additional_data ); ?>
-                
-            </div>
-            <div class="wpt_column_setting_extra for_all profeatures-message">
-                
-            </div>
+            <?php
+            ob_start();
+            do_action( 'wpto_column_setting_form_inside_' . $keyword, $_device_name, $column_settings, $columns_array, $updated_columns_array, $post, $additional_data );
+            /**
+             * Adding Extra Feature based on action hook
+             * 
+             * *******************************
+             * @HOOKED at includes/functions.php
+             * wpt_column_add_extra_items 10,7
+             * wpt_column_tag_for_all 10,3 
+             */
+            do_action( 'wpto_column_setting_form', $keyword, $_device_name, $column_settings, $columns_array, $updated_columns_array, $post, $additional_data );
+            $extra_content = trim( ob_get_clean() );
+            ?>
+            <div class="wpt_column_setting_extra column_setting_form-default for_all extra_all_<?php echo esc_attr( $keyword ); ?>" data-wpt_column_setting_extra="extra_all_<?php echo esc_attr( $keyword ); ?>"><?php echo $extra_content; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped ?></div>
             
 
         </div>

@@ -348,12 +348,12 @@
 	border-radius: 18px;
 	background: #fff;
 	box-shadow: 0 10px 30px rgba(16, 42, 72, .08);
-	opacity: 0.15;
-	transition: opacity 0.3s ease-in-out;
+	opacity: 1;
+	transition: border-color 0.2s ease, box-shadow 0.2s ease;
 }
 .caes-payment-section:hover {
-	opacity: 1;
-	cursor: pointer;
+	border-color: #cbd5e1;
+	box-shadow: 0 14px 34px rgba(16, 42, 72, .12);
 }
 
 .caes-payment-icon {

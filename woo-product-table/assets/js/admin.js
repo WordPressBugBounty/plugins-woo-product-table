@@ -104,7 +104,9 @@ jQuery.fn.extend({
             $select.replaceWith($wrapper);
 
             // Click behavior
-            $boxesContainer.on('click', '.wpt-custom-select-box', function () {
+            $boxesContainer.on('click', '.wpt-custom-select-box', function (e) {
+                e.preventDefault();
+                e.stopPropagation();
                 const $clicked = $(this);
                 if ($clicked.hasClass('disabled')) return;
 
@@ -120,10 +122,62 @@ jQuery.fn.extend({
 
 (function($) {
     'use strict';
+
+    function detect_responsive_stats(){
+        var detect_responsive = [];
+        $('body.wpt_admin_body #inside-tablet li.wpt_sortable_peritem.enabled .wpt_shortable_data input.colum_data_input,body.wpt_admin_body #inside-mobile li.wpt_sortable_peritem.enabled .wpt_shortable_data input.colum_data_input').each(function(Index) {
+            detect_responsive[Index] = 1;
+        });
+
+        var hid_respn_field = $('#hidden_responsive_data');
+        if( detect_responsive.length > 0 ){
+            hid_respn_field.val('no_responsive');
+        }else{
+            hid_respn_field.val('mobile_responsive');
+        }
+    }
+
     $(document).ready(function() {
         if(! $('body').hasClass('wpt_admin_body')){
             return false;
         }
+
+        // Convert select dropdowns to custom buttons immediately to prevent FOUC / layout flash
+        $('#wpt-main-configuration-form .wpt-form-control select,#wpt_table_footer_possition,#wpt_cf_search_box').customSelect();
+        configureTabAreaAdded('#wpt-main-configuration-form'); //Specially for Configure Page
+        configureTabAreaAdded('.fieldwrap.wpt_result_footer.ultraaddons.pro_version'); //From inside on Edit Table
+
+        // Restore exact scroll position after saving
+        var savedScrollY = null;
+        try {
+            savedScrollY = sessionStorage.getItem('wpt_saved_scroll_y');
+        } catch(e) {}
+        if (savedScrollY !== null) {
+            if ('scrollRestoration' in history) {
+                history.scrollRestoration = 'manual';
+            }
+            var targetY = parseInt(savedScrollY, 10);
+            if (!isNaN(targetY)) {
+                window.scrollTo(0, targetY);
+                setTimeout(function() {
+                    window.scrollTo(0, targetY);
+                }, 50);
+                setTimeout(function() {
+                    window.scrollTo(0, targetY);
+                    try { sessionStorage.removeItem('wpt_saved_scroll_y'); } catch(e) {}
+                }, 200);
+            }
+        }
+
+        // Show success notification after saving settings and restoring position
+        try {
+            if (sessionStorage.getItem('wpt_just_saved') === 'true') {
+                sessionStorage.removeItem('wpt_just_saved');
+                if (typeof WPT_ADMIN_CONTROL !== 'undefined' && typeof WPT_ADMIN_CONTROL.showNotification === 'function') {
+                    WPT_ADMIN_CONTROL.showNotification('Settings saved successfully!', 'success');
+                }
+            }
+        } catch(e) {}
 
         $(document).on('click', '.wpt-offer-notice .notice-dismiss', function () {
 
@@ -229,13 +283,17 @@ jQuery.fn.extend({
 
         
         $(document.body).on('click','a.my-inslide-close-button.button',function(){
-            $('.inside-column-enabled').fadeOut().removeClass('inside-column-enabled');
+            $('.inside-column-enabled').fadeOut(150, function(){
+                $(this).removeClass('inside-column-enabled').css('display', '');
+            });
         });
         $(document.body).on('click',function(event){
             var inside_item = $('.inside-column-enabled').length;
             if (inside_item > 0 && $(event.target).closest(".wpt_shortable_data").length === 0) {
-                $('.inside-column-enabled').fadeOut().removeClass('inside-column-enabled');
-              }
+                $('.inside-column-enabled').fadeOut(150, function(){
+                    $(this).removeClass('inside-column-enabled').css('display', '');
+                });
+            }
         });
 
         /**
@@ -326,7 +384,9 @@ jQuery.fn.extend({
             };
         //code for Sortable
         $( ".wpt_column_sortable" ).sortable({
-            handle:'.handle',
+            handle: '.handle:not(.checkbox_handle)',
+            axis: 'y',
+            tolerance: 'pointer',
             stop: removeAjax,
         });
         $( ".checkbox_parent" ).sortable({
@@ -336,30 +396,26 @@ jQuery.fn.extend({
         $( ".wpt_responsive_each_wraper" ).sortable({handle:this});
         
         
-        $(document).on('click','.colum_data_input, .wpt-expand',function(){
-            var parents = $(this).parents('.wpt_shortable_data');
+        $(document).on('click','.wpt-expand, .extra_all_on_off',function(e){
+            e.preventDefault();
+            var parents = $(this).closest('.wpt_shortable_data');
+            var li = $(this).closest('li.wpt_sortable_peritem');
             var onOff = parents.children('.extra_all_on_off');
+            var wptExpand = parents.children('.wpt-expand');
             var extras = parents.children('.wpt_column_setting_extra');
-            extras.toggle('medium',function(){
-                var status = $(this).attr('data-status');
-                if(status == 'expanded'){
-                    onOff.removeClass('off_now');
-                    onOff.addClass('on_now');
-                    onOff.html("Expand");
-                    onOff.attr('data-status','expanded');
-                    extras.parents('li').removeClass('expanded_li');
-                    $(this).attr('data-status','collapsed');
-                }else{
-                    
-                    onOff.removeClass('on_now');
-                    onOff.addClass('off_now');
-                    onOff.html("Collapse");
-                    onOff.attr('data-status','collapsed');
-                    extras.parents('li').addClass('expanded_li');
-                    $(this).attr('data-status','expanded');
-                }
-                
-            });
+            var isExpanded = li.hasClass('expanded_li');
+
+            if(isExpanded){
+                li.removeClass('expanded_li');
+                onOff.removeClass('off_now').addClass('on_now').html("Expand").attr('data-status','collapsed');
+                wptExpand.html('<i class="wpt-expand-collapse"></i>Expand');
+                extras.attr('data-status','collapsed');
+            }else{
+                li.addClass('expanded_li');
+                onOff.removeClass('on_now').addClass('off_now').html("Collapse").attr('data-status','expanded');
+                wptExpand.html('<i class="wpt-expand-collapse"></i>Collapse');
+                extras.attr('data-status','expanded');
+            }
         });
         
         OptimizeColumnWithName();
@@ -392,30 +448,7 @@ jQuery.fn.extend({
             },1000);
             
         }
-        $(document).on('click','span.extra_all_on_off',function(){
-            var key = $(this).data('key');
-            var thisExpand = $(this);
-            $('.wpt_column_setting_extra.extra_all_' + key).toggle('medium',function(){
-                var status = thisExpand.attr('data-status');
-                if(status == 'expanded'){
-                    thisExpand.removeClass('off_now');
-                    thisExpand.addClass('on_now');
-                    thisExpand.parents('li').removeClass('expanded_li');
-                    thisExpand.html("Expand");
-                    thisExpand.attr('data-status','collapsed');
-                }else{
-                    thisExpand.removeClass('on_now');
-                    thisExpand.addClass('off_now');
-                    thisExpand.parents('li').addClass('expanded_li');
-                    thisExpand.html("Collapse");
-                    thisExpand.attr('data-status','expanded');
-                }
-                
-                
-                
-            });
-            
-        });
+
         $(document).on('click','ul#wpt_column_sortable>li.wpt_sortable_peritem.enabled .wpt_column_arrow',function(){
             var target = $(this).attr('data-target');
             var keyword = $(this).attr('data-keyword');
@@ -465,12 +498,18 @@ jQuery.fn.extend({
 
         if (tabName && selectTabContent.length > 0) {
             var currentTab = $('body.wpt_admin_body #wpt_configuration_form #' + tabName);
-            if( ! currentTab.hasClass('tab-content-active')){
-                removingActiveClass();
-                currentTab.addClass('tab-content-active');
-                $('body.wpt_admin_body #wpt_configuration_form .nav-tab-wrapper a.wpt_nav_tab.wpt_nav_for_' + tabName).addClass('nav-tab-active');
+            if (currentTab.length > 0 && currentTab.hasClass('wpt_tab_content')) {
+                if (!currentTab.hasClass('tab-content-active')) {
+                    removingActiveClass();
+                    currentTab.addClass('tab-content-active');
+                    $('body.wpt_admin_body #wpt_configuration_form .nav-tab-wrapper a.wpt_nav_tab.wpt_nav_for_' + tabName).addClass('nav-tab-active');
+                }
             }
-            
+        }
+        if (selectTabContent.length > 0 && selectTabContent.filter('.tab-content-active').length === 0) {
+            removingActiveClass();
+            selectLinkTab.first().addClass('nav-tab-active');
+            selectTabContent.first().addClass('tab-content-active');
         }
         
         $('body.wpt_admin_body').on('click','#wpt_configuration_form a.wpt_nav_tab',function(e){
@@ -654,9 +693,16 @@ jQuery.fn.extend({
                     $(this).removeClass('enabled');
                 });
                 $('.switch-enable-item-' + keyword).removeClass('item-enabled');
-                targetLiSelector.fadeOut(function(){
-                    targetLiSelector.removeClass('enabled');
-                });
+                if (targetLiSelector.hasClass('wpt-custom-column-item') || targetLiSelector.find('span.wpt_column_cross').length > 0) {
+                    targetLiSelector.fadeOut('fast', function(){
+                        $(this).remove();
+                        detect_responsive_stats();
+                    });
+                } else {
+                    targetLiSelector.fadeOut(function(){
+                        targetLiSelector.removeClass('enabled');
+                    });
+                }
             }
             OptimizeColumnWithName();
 
@@ -671,23 +717,10 @@ jQuery.fn.extend({
             }).get().join(',');
 
             $mainWrapper.find('.wpt-col-selected-pre-value').html(enabledItemsText);
+            syncPresetModalState($mainWrapper.find('.wpt-dropdown-container'));
         });
         
         detect_responsive_stats();
-        function detect_responsive_stats(){
-            var detect_responsive;
-            detect_responsive = [];
-            $('body.wpt_admin_body #inside-tablet li.wpt_sortable_peritem.enabled .wpt_shortable_data input.colum_data_input,body.wpt_admin_body #inside-mobile li.wpt_sortable_peritem.enabled .wpt_shortable_data input.colum_data_input').each(function(Index) {
-                detect_responsive[Index] = 1;
-            });
-
-            var hid_respn_field = $('#hidden_responsive_data');
-            if( detect_responsive.length > 0 ){
-                hid_respn_field.val('no_responsive');
-            }else{
-                hid_respn_field.val('mobile_responsive');
-            }
-        }
         /**
          * For Hide on Mobile
          * 
@@ -721,11 +754,10 @@ jQuery.fn.extend({
             }
             keyword = taxt_cf_type + taxt_cf_input;
             
-            html = '<li class="wpt_sortable_peritem  column_keyword_' + keyword + ' enabled">';
+            html = '<li class="wpt_sortable_peritem wpt-custom-column-item column_keyword_' + keyword + ' enabled">';
                 html += '<span title="Move Handle" class="handle ui-sortable-handle"></span>';
                 html += '<div class="wpt_shortable_data">';
                     html += '<input name="column_array[' + keyword + ']" data-column_title="' + taxt_cf_title + '" data-keyword="' + keyword + '" class="colum_data_input product_id" type="text" value="' + taxt_cf_title + '">';
-                    html += "<span class='wpt_column_cross'>X</span>";
                 html += '</div>';
                 html += '<span title="Move Handle" class="handle checkbox_handle ui-sortable-handle">';
                     html += '<input name="enabled_column_array[' + keyword + ']" value="' + taxt_cf_title + '" title="Active Inactive Column" class="checkbox_handle_input  enabled" type="checkbox" data-column_keyword="' + keyword + '" checked="checked">';
@@ -752,7 +784,8 @@ jQuery.fn.extend({
         $('#wpt_cf_search_box').customSelect();
         $('.wpt-design-tab-area-wrapper td select,.wpt_column select').customSelect();
 
-        $(document.body).on('click','.wpt-custom-select-box', function() {
+        $(document.body).on('click','.wpt-custom-select-box', function(e) {
+            e.preventDefault();
             if ($(this).hasClass('disabled')) return;
             var wrapper = $(this).closest('.custom-select-box-wrapper');
 
@@ -805,14 +838,13 @@ jQuery.fn.extend({
             device_wise_section = device_wise_section.replace('_', '');
 
             var html = '';
-            html = '<li class="wpt_sortable_peritem  column_keyword_' + keyword + ' enabled">';
+            html = '<li class="wpt_sortable_peritem wpt-custom-column-item column_keyword_' + keyword + ' enabled">';
                 html += '<span title="Move Handle" class="handle ui-sortable-handle"></span>';
                 html += '<input type="hidden" name="column_settings' + device + '[' + keyword + '][type]" value="' + type + '">';
                 html += '<input type="hidden" name="column_settings' + device + '[' + keyword + '][type_name]" value="' + type_name + '">';
                 html += '<div class="wpt_shortable_data">';
                     html += '<input name="column_array' + device + '[' + keyword + ']" data-column_title="' + label + '" data-keyword="' + keyword + '" class="colum_data_input ' + keyword + '" type="text" value="' + label + '">';
                     html += '<span class="wpt_colunm_type">' + type_name_show + keyword + '</span>';
-                    html += "<span class='wpt_column_cross'>X</span>";
                 html += '</div>';
                 html += '<span title="Move Handle" class="handle checkbox_handle ui-sortable-handle">';
                     html += '<input name="enabled_column_array' + device + '[' + keyword + ']" value="' + keyword + '" title="Active Inactive Column" class="checkbox_handle_input  enabled" type="checkbox" data-column_keyword="' + keyword + '" checked="checked">';
@@ -836,27 +868,35 @@ jQuery.fn.extend({
                 $('.and_new_column_key').val('');
                 $('.and_new_column_label').val('');
                 $('.add_new_column_type_select').val('');
-                // return;
-                $('body.wpt_admin_body input#publish[name=save]').trigger('click');
+                $('.add-new-custom-column-wrapper').addClass('wpt-default-hide').removeAttr('style');
+                triggerTableFormSave();
             }
             return;
 
 
         });
         $(document.body).on('change','#wpt_advance_search_taxonomy_choose',function(){
+            $('.button,button').removeClass('wpt_ajax_update');
             $('.wpt_astaxonomy_choose_notice').html('Submitting...');
             WPT_ADMIN_CONTROL.showNotification('Submitting...', 'info');
-            $('body.wpt_admin_body input#publish[name=save]').trigger('click');
+            triggerTableFormSave();
         });
+
+        function triggerTableFormSave(){
+            var $saveBtn = $('#wpt_configuration_form .form_bottom.form_bottom_submit_button button[name="wpt_post_submit"], body.wpt_admin_body input#publish[name=save]').first();
+            if($saveBtn.length > 0){
+                $saveBtn.trigger('click');
+            }
+        }
+
         /**
          * Data Save by Ctrl + S
          */
         $(window).bind('keydown', function(event) {
             if (event.ctrlKey || event.metaKey) {
-                if($('.form_bottom.form_bottom_submit_button').hasClass('wrapper_wpt_ajax_update') && String.fromCharCode(event.which).toLowerCase() === 's' ){
-
+                if($('#wpt_configuration_form .form_bottom.form_bottom_submit_button button[name="wpt_post_submit"]').length > 0 && String.fromCharCode(event.which).toLowerCase() === 's' ){
                     event.preventDefault();
-                    $('body.wpt_admin_body input#publish[name=save]').trigger('click');
+                    triggerTableFormSave();
                 }
             }
         });
@@ -883,11 +923,12 @@ jQuery.fn.extend({
             //Detect and set Responsive Stats
             detect_responsive_stats();
             
+            $('.wpt_notify h1').html('Saving...');
             $('.wpt_notify').css('display','block');
             
-            var 
-            old_title   = $('button.button.wpt_ajax_update').attr('data-title'), 
-            new_title       = $('#title').val();
+            var
+            old_title   = $(this).attr('data-title'),
+            new_title   = $('#title').val();
             
             if( old_title === new_title ){
                 e.preventDefault();
@@ -902,11 +943,15 @@ jQuery.fn.extend({
             //Collate all post form data
             var data = $('form#post').serializeArray();
             //Set a trigger for our save_post action
-            data.push({wpt_ajax_save: true});
+            data.push({name: 'wpt_ajax_save', value: 'true'});
 
 
             //The XHR Goodness
             $.post(postURL, data, function(response){}).done(function(){
+                $(window).off('beforeunload.edit-post');
+                if (typeof wp !== 'undefined' && wp.autosave && wp.autosave.server) {
+                    wp.autosave.server.suspend();
+                }
                 $('.wpt_notify h1').html('Saved Product Table');
                 $('.wpt_notify').fadeOut();
             }).fail(function(){
@@ -915,6 +960,41 @@ jQuery.fn.extend({
             });
             return false;
 
+        });
+
+        // Handle standard post submit when saving via custom Save button (without WP #submitdiv)
+        $(document).on('submit', 'body.post-type-wpt_product_table form#post', function(e){
+            if (e.isDefaultPrevented()) {
+                return;
+            }
+            detect_responsive_stats();
+
+            if (typeof wp !== 'undefined' && wp.autosave && wp.autosave.server) {
+                wp.autosave.server.suspend();
+            }
+            $(window).off('beforeunload.edit-post');
+
+            var origStatus = $('#original_post_status').val();
+            if (origStatus === 'auto-draft' && window.history && window.history.replaceState) {
+                var loc = window.location.href;
+                if (loc.indexOf('wp-post-new-reload=true') === -1) {
+                    loc += (loc.indexOf('?') !== -1) ? '&' : '?';
+                    loc += 'wp-post-new-reload=true';
+                    window.history.replaceState(null, null, loc);
+                }
+            }
+
+            try {
+                sessionStorage.setItem('wpt_just_saved', 'true');
+                if (origStatus === 'publish') {
+                    var y = window.scrollY || window.pageYOffset || document.documentElement.scrollTop || 0;
+                    sessionStorage.setItem('wpt_saved_scroll_y', y);
+                }
+            } catch(err) {}
+
+            if (typeof WPT_ADMIN_CONTROL !== 'undefined' && typeof WPT_ADMIN_CONTROL.showNotification === 'function') {
+                WPT_ADMIN_CONTROL.showNotification('Saving .... !', 'success');
+            }
         });
         
         var myOptions = {
@@ -1013,6 +1093,11 @@ jQuery.fn.extend({
 
 
     $(document.body).on('submit', 'form#wpt-main-configuration-form', function (e){
+        try {
+            var y = window.scrollY || window.pageYOffset || document.documentElement.scrollTop || 0;
+            sessionStorage.setItem('wpt_saved_scroll_y', y);
+            sessionStorage.setItem('wpt_just_saved', 'true');
+        } catch(err) {}
 
         let submitBtn = $(this).find('button.configure_submit');
         let submitBtnInForm = submitBtn.not('.float-btn');
@@ -1021,6 +1106,14 @@ jQuery.fn.extend({
         submitBtnIcon.attr('class', 'wpt-spin5 animate-spin');
         // submitBtnIcon.attr('class', 'wpt-floppy');
         WPT_ADMIN_CONTROL.showNotification('Saving .... !', 'success');
+    });
+
+    $(document.body).on('click', 'button.configure_submit, .configure_submit', function (e){
+        try {
+            var y = window.scrollY || window.pageYOffset || document.documentElement.scrollTop || 0;
+            sessionStorage.setItem('wpt_saved_scroll_y', y);
+            sessionStorage.setItem('wpt_just_saved', 'true');
+        } catch(err) {}
     });
 
     
@@ -1038,34 +1131,14 @@ jQuery.fn.extend({
 
     if( colSetsLen > 0 ){
 
-        var saveChangeText = 'Save';
-        var btnHtml = '<div class="">';
-        btnHtml += '<button type="submit" name="configure_submit" class="float-btn wpt-btn wpt-has-icon configure_submit"><span><i class="wpt-floppy"></i></span><strong>' + saveChangeText + '</strong></button>';
-        btnHtml += '</div>';
-
-        $('#wpt-main-configuration-form').append(btnHtml);
-
         $(window).on('scroll',function(){
 
-            let targetElement = $('.float-btn');
             let topbarElement = $('div.wpt-header.wpt-clearfix');
-            // if(targetElement.length < 1) return;
-            
-            let bodyHeight = $('#wpbody').height();
             let scrollTop = $(this).scrollTop();
-            let screenHeight = $(this).height();
     
             let configFormElement = $('form#wpt-main-configuration-form');
             if(configFormElement.length < 1) return;
     
-            let conPass = bodyHeight - screenHeight - 100 - targetElement.height();
-            let leftWill = configFormElement.width() - targetElement.width() - 20;
-            
-            if(scrollTop < conPass){
-                targetElement.addClass('stick_on_scroll-on');
-            }else{
-                targetElement.removeClass('stick_on_scroll-on');
-            }
             if(scrollTop > 90){
                 configFormElement.addClass('topbar-fixed-on-scroll-main-element');
                 topbarElement.addClass('topbar-fixed-on-scroll');
@@ -1073,157 +1146,141 @@ jQuery.fn.extend({
                 configFormElement.removeClass('topbar-fixed-on-scroll-main-element');
                 topbarElement.removeClass('topbar-fixed-on-scroll');
             }
-            if(scrollTop > 100 && colSetsLen > 0){
-                targetElement.attr('id','stick_on_scroll-on');
-            }else if(colSetsLen > 0){
-                targetElement.removeAttr('id');
-            }
-            
-    
         });
 
     } 
     
 
-    var postColSetsLen = $('#column_settings').length;
-
     /**
-     * This is for Product Table post Edit and Add new page.
-     * actually for configure page and post edit page,
-     * we did it separately.
-     * Here for Product Table edit, and for configure page, we did it at the up of this comment.
+     * Product Table post Edit and Add New page save bar now uses
+     * CSS sticky positioning (.form_bottom.form_bottom_submit_button)
+     * so no duplicate .stick_on_scroll button injection is needed.
      */
-    
-    var status = $('#original_post_status').val();
-
-    if( postColSetsLen > 0 && status === 'publish'){
-        var saveChangeText = $('button.button[name="wpt_post_submit"]').text(); //Save Change
-        var myHtml = '<div class="wrapper_wpt_ajax_update ultraaddons-button-wrapper">';
-        myHtml += '<button type="submit" name="wpt_post_submit" data-title="hello" class="stick_on_scroll button-primary button-primary primary button wpt_ajax_update">'+ saveChangeText +'</button>';
-        myHtml += '</div>';
-        $('#wpt_configuration_form').append(myHtml);
-        $(window).on('scroll',function(){
-
-            let targetElement = $('.stick_on_scroll');
-            if(targetElement.length < 1) return;
-            
-            
-            let bodyHeight = $('#wpbody').height();
-            let scrollTop = $(this).scrollTop();
-            let screenHeight = $(this).height();
-    
-            let configFormElement = $('#wpt_configuration_form');
-            if(configFormElement.length < 1) return;
-    
-            let conPass = bodyHeight - screenHeight - 300 - targetElement.height();
-            let leftWill = configFormElement.width() - targetElement.width() - 20;
-            
-    
-            targetElement.css({
-                left: leftWill,
-                right: 'unset'
-            });
-            if(scrollTop < conPass){
-                targetElement.attr('id','stick_on_scroll-on');
-            }else{
-                targetElement.removeAttr('id');
-            }
-
-            if(scrollTop > 100 && postColSetsLen > 0){
-                targetElement.attr('id','stick_on_scroll-on');
-            }else if(postColSetsLen > 0){
-                targetElement.removeAttr('id');
-            }
-            
-    
-        });
-
-
-    }
     
 
 
     /**
      * Tab Area Handle
      */
-    configureTabAreaAdded('#wpt-main-configuration-form'); //Specially for Configure Page
-    configureTabAreaAdded('.fieldwrap.wpt_result_footer.ultraaddons.pro_version'); //From inside on Edit Table
     function configureTabAreaAdded( mainSelector = '#wpt-main-configuration-form' ){
         var tabSerial = 0;
         var tabArray = new Array();
-        var tabHtml = ""
+        var tabHtml = "";
         var tabArea = $(mainSelector + ' .wpt-configure-tab-wrapper');
         if(tabArea.length < 1){
             $(mainSelector).prepend('<div class="wpt-configure-tab-wrapper wpt-section-panel no-background"></div>');
             tabArea = $(mainSelector + ' .wpt-configure-tab-wrapper');
         }
-        var sectionPanel = $(mainSelector + ' div.wpt-section-panel');
+        var sectionPanel = $(mainSelector + ' div.wpt-section-panel').not('.wpt-configure-tab-wrapper').not('.wpt-full-form-submit-wrapper');
+        if(sectionPanel.length === 0) return;
+
+        var isMainConfigPage = (mainSelector === '#wpt-main-configuration-form');
+        var savedTab = '';
+        if (isMainConfigPage) {
+            try {
+                savedTab = localStorage.getItem('wpt_active_config_tab') || '';
+            } catch (e) {}
+        }
+
+        var currentHash = window.location.hash;
+        var targetHash = (currentHash && $(mainSelector + ' ' + currentHash).length > 0) || (isMainConfigPage && currentHash === '#show-all')
+            ? currentHash
+            : savedTab;
+        var hasValidHash = targetHash && ((isMainConfigPage && targetHash === '#show-all') || $(mainSelector + ' ' + targetHash).length > 0);
+        var activeTarget = hasValidHash ? targetHash : '';
+
+        if (isMainConfigPage && activeTarget && !currentHash) {
+            try {
+                history.replaceState(null, null, activeTarget);
+            } catch (e) {}
+        }
+
         sectionPanel.each(function(index, content){
-            
             let table = $(this).find('table');
             let tableCount = table.length;
             if(tableCount > 0){
-                
                 let firstTable = table.first();
                 let tableId = $(this).attr('id');
-                let tableTitle = firstTable.find('thead tr th:first-child h3').text();
+                let tableTitle = firstTable.find('thead tr th:first-child h3').text().trim();
                 tabArray[tableId] = tableTitle;
 
-                if(tabSerial !== 0){
-                    $(this).hide();
-                    tabHtml += "<a href='#" + tableId + "' class='tab-button wpt-button link-" + tableId + "'>" + tableTitle + "</a>"
-                }else{
-                    $(this).addClass('active');
-                    tabHtml += "<a href='#" + tableId + "' class='tab-button wpt-button link-" + tableId + " active'>" + tableTitle + "</a>"
+                let isThisActive = false;
+                if(activeTarget === '#show-all'){
+                    isThisActive = false;
+                } else if(activeTarget !== ''){
+                    isThisActive = ('#' + tableId === activeTarget);
+                } else {
+                    isThisActive = (tabSerial === 0);
+                }
+
+                if(isThisActive || activeTarget === '#show-all'){
+                    $(this).show().addClass('active');
+                    tabHtml += "<a href='#" + tableId + "' class='tab-button wpt-button link-" + tableId + (isThisActive ? " active" : "") + "'>" + tableTitle + "</a>";
+                } else {
+                    $(this).hide().removeClass('active');
+                    tabHtml += "<a href='#" + tableId + "' class='tab-button wpt-button link-" + tableId + "'>" + tableTitle + "</a>";
                 }
 
                 tabSerial++;
-
             }
-            
         });
+
         if(tabSerial > 1){
-            tabHtml += "<a href='#show-all' class='tab-button wpt-button'>Show All</a>";
+            let isShowAllActive = (activeTarget === '#show-all');
+            tabHtml += "<a href='#show-all' class='tab-button wpt-button" + (isShowAllActive ? " active" : "") + "'>Show All</a>";
             tabArea.html(tabHtml);
         }
-        
-        $(document.body).on('click','.wpt-configure-tab-wrapper a.tab-button',function(e){
+
+        if(activeTarget === '#show-all'){
+            sectionPanel.show().addClass('active');
+        }
+
+        // Clean up instant style once jQuery states are fully applied
+        $('#wpt-instant-tab-css').remove();
+
+        var savedScrollY = null;
+        try { savedScrollY = sessionStorage.getItem('wpt_saved_scroll_y'); } catch(e){}
+        if (savedScrollY !== null) {
+            var targetY = parseInt(savedScrollY, 10);
+            if (!isNaN(targetY)) {
+                window.scrollTo(0, targetY);
+            }
+        }
+
+        $(document.body).off('click', mainSelector + ' .wpt-configure-tab-wrapper a.tab-button').on('click', mainSelector + ' .wpt-configure-tab-wrapper a.tab-button', function(e){
             e.preventDefault();
-            $('.wpt-configure-tab-wrapper a').removeClass('active');
+            $(mainSelector + ' .wpt-configure-tab-wrapper a').removeClass('active');
             $(this).addClass('active');
-            $(mainSelector + ' div.wpt-section-panel.active').hide();
             let target = $(this).attr('href');
-            if(target == '#show-all'){
-                sectionPanel.fadeIn();
 
+            if (isMainConfigPage) {
+                try {
+                    localStorage.setItem('wpt_active_config_tab', target);
+                } catch (e) {}
+            }
+
+            if(target === '#show-all'){
+                sectionPanel.show().addClass('active');
             }else{
-                $(mainSelector + ' ' + target).fadeIn().addClass('active');
+                sectionPanel.not(target).hide().removeClass('active');
+                $(mainSelector + ' ' + target).show().addClass('active');
             }
-            
 
-            //Address replace
-            var currentUrl = new URL(window.location.href);
-            currentUrl.hash = target;
-            history.replaceState(null, null, currentUrl);
-            
-        });
+            // Ensure submit buttons remain visible
+            $(mainSelector + ' .wpt-full-form-submit-wrapper').show();
 
-        var tabName = window.location.hash;
-
-        setTimeout(function(){
-            if(sectionPanel.length > 0 && tabName.length > 0){
-                $(mainSelector + ' .wpt-configure-tab-wrapper a.tab-button').removeClass('active');
-                $(mainSelector + ' .wpt-configure-tab-wrapper a[href="' + tabName + '"]').addClass('active');
-                
-                if(tabName == '#show-all'){
-                    sectionPanel.fadeIn();
-                    return;
+            if (isMainConfigPage) {
+                // Address replace
+                try {
+                    history.replaceState(null, null, target);
+                } catch (e) {
+                    window.location.hash = target;
                 }
-                $(mainSelector + ' .wpt-section-panel').not('.wpt-configure-tab-wrapper').hide().removeClass('active');
 
-                $(mainSelector + ' ' + tabName).show().addClass('active');
+                // Preserve active tab on form submit
+                $(mainSelector).attr('action', target);
             }
-        },100);
+        });
     }
 
     $('.wpt_query_terms_each_tr').each(function(){
@@ -1411,23 +1468,163 @@ jQuery.fn.extend({
 
     
     
-    $(document.body).on('click','.wpt-add-preset-column', function(e) {
-        e.preventDefault();
-        var $button = $(this);
-        var $mainWrapper = $button.closest('.add_new_column_main_wrapper');
-        var $dropdownContainer = $mainWrapper.find('.wpt-dropdown-container');
-        $dropdownContainer.toggle(); // show/hide dropdown
-         
-    });
-    $(document.body).on('click','.wpt-add-new-custom-column-btn', function(e) {
-        e.preventDefault();
-        var $button = $(this);
-        var $mainWrapper = $button.closest('.add_new_column_main_wrapper');
-        var $_device = $mainWrapper.data('device');  
-        $('.add_new_col_wrapper').attr('data-device', $_device);
-        $('.add-new-custom-column-wrapper').toggleClass('wpt-default-hide'); // show/hide dropdown
-        $dropdownContainer.hide();  
-    });
+        /**
+         * Spotlight Preset Modal & Split Custom Column Studio Helpers
+         */
+        function syncPresetModalState($container) {
+            if (!$container || $container.length < 1) {
+                return;
+            }
+            var $items = $container.find('.wpt-dropdown-list > li.switch-enable-item');
+            var $enabled = $items.filter('.item-enabled');
+
+            // Update left category rail counts
+            $container.find('.wpt-rail-btn').each(function() {
+                var $btn = $(this);
+                var filter = $btn.data('filter');
+                var count = 0;
+                if (filter === 'all') {
+                    count = $items.length;
+                } else if (filter === 'premium') {
+                    count = $items.filter('.premium').length;
+                } else {
+                    count = $items.filter('[data-category="' + filter + '"]').length;
+                }
+                $btn.find('.wpt-rail-count').text(count);
+            });
+
+            // Sync active columns chip ribbon safely via DOM text nodes
+            var $chipsWrap = $container.find('.wpt-preset-active-chips');
+            $chipsWrap.empty();
+            if ($enabled.length === 0) {
+                $chipsWrap.append($('<span class="wpt-active-strip-empty"></span>').text('None selected yet'));
+            } else {
+                $enabled.each(function() {
+                    var $item = $(this);
+                    var kw = $item.data('column_keyword');
+                    var label = $item.attr('data-label') || $item.find('.wpt-preset-card-title').text() || kw;
+                    var $chip = $('<button type="button" class="wpt-active-chip"></button>').attr('data-keyword', kw);
+                    $chip.append($('<span></span>').text(label));
+                    $chip.append($('<span class="wpt-chip-x" aria-hidden="true">&times;</span>'));
+                    $chipsWrap.append($chip);
+                });
+            }
+
+            var visibleCount = $items.not('.wpt-filter-hidden').length;
+            $container.find('.wpt-spotlight-summary').text(visibleCount + ' columns shown · ' + $enabled.length + ' active');
+        }
+
+        function filterPresetModalList($container) {
+            if (!$container || $container.length < 1) {
+                return;
+            }
+            var searchTerm = ($container.find('.wpt-column-search-box').val() || '').toLowerCase().trim();
+            var activeFilter = $container.find('.wpt-rail-btn.active').data('filter') || 'all';
+            var $dropdownLi = $container.find('.wpt-dropdown-list > li.switch-enable-item');
+            var visibleCount = 0;
+
+            $dropdownLi.each(function() {
+                var $li = $(this);
+                var text = $li.text().toLowerCase();
+                var character = String($li.data('character') || '').toLowerCase();
+                var matchesSearch = !searchTerm || text.indexOf(searchTerm) > -1 || character.indexOf(searchTerm) > -1;
+                var matchesCat = true;
+
+                if (activeFilter === 'premium') {
+                    matchesCat = $li.hasClass('premium');
+                } else if (activeFilter !== 'all') {
+                    matchesCat = ($li.attr('data-category') === activeFilter);
+                }
+
+                if (matchesSearch && matchesCat) {
+                    $li.removeClass('wpt-filter-hidden').show();
+                    visibleCount++;
+                } else {
+                    $li.addClass('wpt-filter-hidden').hide();
+                }
+            });
+
+            $container.find('.wpt-preset-empty').toggle(visibleCount === 0);
+            var enabledCount = $dropdownLi.filter('.item-enabled').length;
+            $container.find('.wpt-spotlight-summary').text(visibleCount + ' columns shown · ' + enabledCount + ' active');
+        }
+
+        function syncCustomTypeBanner() {
+            var $modal = $('.add_new_col_wrapper');
+            if ($modal.length < 1) {
+                return;
+            }
+            var $active = $modal.find('.wpt-custom-select-box.active').first();
+            if ($active.length < 1) {
+                return;
+            }
+            var title = $active.text().trim();
+            var desc = $active.attr('data-desc') || '';
+            var ph = $active.attr('data-ph') || 'column_keyword';
+            var doc = $active.attr('data-doc') || 'https://wooproducttable.com/docs/doc/table-options/add-new-custom-column-in-woo-product-table/';
+
+            $('#wpt-twin-type-title').text(title);
+            $('#wpt-twin-type-desc').text(desc);
+            $('#wpt-twin-type-doc').attr('href', doc);
+            $('#wpt-new-col-key').attr('placeholder', 'e.g. ' + ph);
+        }
+
+        // Open Preset Column Spotlight Modal
+        $(document.body).on('click','.wpt-add-preset-column', function(e) {
+            e.preventDefault();
+            var $button = $(this);
+            var $mainWrapper = $button.closest('.add_new_column_main_wrapper');
+            var $targetContainer = $mainWrapper.find('.wpt-dropdown-container');
+            $targetContainer.toggle();
+            if ($targetContainer.is(':visible')) {
+                syncPresetModalState($targetContainer);
+                filterPresetModalList($targetContainer);
+                $targetContainer.find('.wpt-column-search-box').trigger('focus');
+            }
+        });
+
+        // Open Custom Column Twin Left-Rail Modal
+        $(document.body).on('click','.wpt-add-new-custom-column-btn', function(e) {
+            e.preventDefault();
+            var $button = $(this);
+            var $mainWrapper = $button.closest('.add_new_column_main_wrapper');
+            var $_device = $mainWrapper.data('device') || '';
+            var deviceLabel = 'Default (All Device)';
+            if ($_device === '_tablet') {
+                deviceLabel = 'Tablet';
+            } else if ($_device === '_mobile') {
+                deviceLabel = 'Mobile';
+            }
+            $('.add_new_col_wrapper').attr('data-device', $_device);
+            $('#wpt-custom-device-label').text(deviceLabel);
+            $('.add-new-custom-column-wrapper').toggleClass('wpt-default-hide');
+            $dropdownContainer.hide();
+            syncCustomTypeBanner();
+            if (!$('.add-new-custom-column-wrapper').hasClass('wpt-default-hide')) {
+                $('.add_new_col_wrapper .and_new_column_label').trigger('focus');
+            }
+        });
+
+        $(document).on('change', '.add_new_col_wrapper #selected_column_type', syncCustomTypeBanner);
+
+        // Category rail & active chip clicks inside Preset Spotlight Modal
+        $(document).on('click', '.wpt-rail-btn', function(e) {
+            e.preventDefault();
+            e.stopPropagation();
+            var $btn = $(this);
+            var $container = $btn.closest('.wpt-dropdown-container');
+            $container.find('.wpt-rail-btn').removeClass('active');
+            $btn.addClass('active');
+            filterPresetModalList($container);
+        });
+
+        $(document).on('click', '.wpt-active-chip', function(e) {
+            e.preventDefault();
+            e.stopPropagation();
+            var kw = $(this).attr('data-keyword');
+            var $container = $(this).closest('.wpt-dropdown-container');
+            $container.find('.wpt-dropdown-list > li.switch-enable-item[data-column_keyword="' + kw + '"]').trigger('click');
+        });
 
     function findOnlyText(Element){
         var output = Element.map(function () {
@@ -1490,59 +1687,62 @@ jQuery.fn.extend({
             }
         });
     });
-    // Search filter  
-    $('.wpt-column-search-box').on('input', function() {
-        var searchTerm = $(this).val().toLowerCase();
-        var $dropdown_li = $(this).closest('.wpt-dropdown-container').find('.wpt-dropdown-list li');
-        $dropdown_li.each(function() {
-            var text = $(this).text().toLowerCase();
-            var character = $(this).data('character').toLowerCase();
-            if (text.indexOf(searchTerm) > -1 || character.indexOf(searchTerm) > -1) {
-                $(this).show();
-            } else {
-                $(this).hide();
-            }
-        });
+    // Search filter inside Preset Spotlight modal
+    $(document).on('input', '.wpt-column-search-box', function() {
+        filterPresetModalList($(this).closest('.wpt-dropdown-container'));
     });
 
-    // When an item is selected
+    // When a preset item is clicked
     $(document).on('click', '.wpt-dropdown-list li', function() {
         if ($(this).hasClass('premium')) {return;}
-        var selectedKeyword = $(this).data('column_keyword');
+        var $item = $(this);
+        var selectedKeyword = $item.data('column_keyword');
+        var $tabContent = $item.closest('.tab-content');
+        var $targetCheckbox = $tabContent.find('.wpt_column_sortable li.wpt_sortable_peritem input.checkbox_handle_input[data-column_keyword="' + selectedKeyword + '"]');
+        var isDesktopMinLocked = ($tabContent.attr('id') === 'inside-desktop')
+            && $item.hasClass('item-enabled')
+            && $tabContent.find('.wpt_column_sortable li.wpt_sortable_peritem.enabled').length < 2;
 
-        if ($(this).hasClass('item-enabled')) {
-
-            // e.g., remove from active list, update UI, etc.
-            $(this).removeClass('item-enabled');
-        } else {
-            $(this).addClass('item-enabled');
+        if (!isDesktopMinLocked) {
+            $item.toggleClass('item-enabled');
         }
 
-        var $mainWrapper = $(this).closest('.inside-column-settings-wrapper .inside_tab_content.tab-content.tab-content-active');
-        var $listWrapper = $(this).closest('.wpt-dropdown-list');
-        // Get all enabled items in the dropdown
+        var $mainWrapper = $item.closest('.inside-column-settings-wrapper .inside_tab_content.tab-content.tab-content-active');
+        var $listWrapper = $item.closest('.wpt-dropdown-list');
         var $enabledItems = $listWrapper.find('li.item-enabled');
-        
-        // Get text values of enabled items in one line
         var enabledItemsText = $enabledItems.map(function() {
             return $(this).data('column_keyword');
         }).get().join(',');
 
         $mainWrapper.find('.wpt-col-selected-pre-value').html(enabledItemsText);
-        
-        $(this).closest('.tab-content').find('.wpt_column_sortable li.wpt_sortable_peritem input.checkbox_handle_input[data-column_keyword="' + selectedKeyword + '"]').trigger('click');
-
+        $targetCheckbox.trigger('click');
+        syncPresetModalState($item.closest('.wpt-dropdown-container'));
     });
 
-    
-    // Click outside to close dropdown
+    // Click outside or Close / Done / Cancel buttons to close modals
+    $(document).on('click', '.wpt-dropdown-container .wpt-modal-close-btn, .wpt-dropdown-container .wpt-modal-done-btn', function(e) {
+        e.preventDefault();
+        e.stopPropagation();
+        $(this).closest('.wpt-dropdown-container').hide();
+    });
+    $(document).on('click', '.add-new-custom-column-wrapper .wpt-modal-close-btn, .add-new-custom-column-wrapper .wpt-custom-cancel-btn', function(e) {
+        e.preventDefault();
+        e.stopPropagation();
+        $(this).closest('.add-new-custom-column-wrapper').addClass('wpt-default-hide').removeAttr('style');
+    });
+    $(document).on('keydown', function(e) {
+        if (e.key === 'Escape' || e.keyCode === 27) {
+            $dropdownContainer.hide();
+            $('.add-new-custom-column-wrapper').addClass('wpt-default-hide').removeAttr('style');
+        }
+    });
     $(document).on('click', function(e) {
         if (!$(e.target).closest('.wpt-dropdown-container-insider,.wpt_column_sortable, #wpt-add-preset-column').length) {
             $dropdownContainer.hide();
         }
     });
     var $addCustomColWrapperContainer = $('.add-new-custom-column-wrapper');
-    // Click outside to close dropdown
+    // Click outside to close custom column modal
     $(document).on('click', function(e) {
         if (!$(e.target).closest('.add_new_col_wrapper,.wpt_column_sortable,.inside_tab_content').length) {
             $addCustomColWrapperContainer.addClass('wpt-default-hide');
@@ -1635,6 +1835,367 @@ jQuery.fn.extend({
 
     $(document).ready(function() {
         WPT_ADMIN_CONTROL.init();
+
+        // Move Ctrl+S save pill directly into Table Modification postbox-header for clean alignment
+        var $ctrlSPill = $('#wpt_configuration_form p.wpt_ctrl_s');
+        var $configHeader = $('#wpt_shortcode_configuration_metabox_id .postbox-header');
+        if ($ctrlSPill.length && $configHeader.length) {
+            $configHeader.append($ctrlSPill);
+        }
+
+        // Demo 1: Fast Single-Request & Non-Destructive Live Table Preview
+        var $previewBackdrop = $('#wpt-live-preview-backdrop');
+        var $previewIframe = $('#wpt-lp-iframe');
+        var $previewViewport = $('#wpt-lp-viewport');
+        var $previewLoading = $('#wpt-lp-loading');
+        var $previewLoadingText = $('#wpt-lp-loading-text');
+        var $previewStatus = $('#wpt-lp-status');
+        var $previewExternalLink = $('#wpt-lp-external-link');
+        var $postForm = $('body.post-type-wpt_product_table form#post');
+        var isExpectingIframeLoad = false;
+        var hasLoadedPreviewOnce = false;
+        var hasUserModifiedForm = false;
+        var isNewUnsavedPost = $('body').hasClass('post-new-php');
+        var previewFallbackTimer = null;
+        var wptSubmitFieldPattern = /^(post_title|wpt_shortcode_nonce_value)$|^(column_array|column_array_tablet|column_array_mobile|enabled_column_array|enabled_column_array_tablet|enabled_column_array_mobile|column_settings|column_settings_tablet|column_settings_mobile|basics|table_style|conditions|mobile|search_n_filter|pagination|config|responsive|_cf_filter|text_data)(\[|$)/;
+
+        function getSerializedPreviewFields() {
+            if ($postForm.length < 1) {
+                return [];
+            }
+            detect_responsive_stats();
+            return $postForm.serializeArray().filter(function(field) {
+                return wptSubmitFieldPattern.test(field.name);
+            });
+        }
+
+        function getFormFingerprint(fields) {
+            return $.param(fields.filter(function(field) {
+                return field.name !== 'wpt_shortcode_nonce_value';
+            }));
+        }
+
+        var initialSavedFingerprint = $postForm.length > 0 ? getFormFingerprint(getSerializedPreviewFields()) : '';
+        var lastPreviewFingerprint = null;
+
+        $(window).on('load', function() {
+            if (!hasUserModifiedForm && $postForm.length > 0) {
+                initialSavedFingerprint = getFormFingerprint(getSerializedPreviewFields());
+            }
+        });
+
+        $postForm.on('input change sortupdate sortstop', ':input, .wpt_column_sortable', function() {
+            hasUserModifiedForm = true;
+        });
+
+        $postForm.on('click', '.wpt-preset-chip, .add_new_col_btn, .wpt_column_sortable .wpt-col-remove', function() {
+            hasUserModifiedForm = true;
+        });
+
+        function setPreviewStatus(state, text) {
+            $previewStatus
+                .removeClass('is-syncing is-synced is-unsaved is-error')
+                .addClass('is-' + state)
+                .find('.wpt-lp-status-text')
+                .text(text);
+        }
+
+        function updateReadyBadge() {
+            var isUnsavedState = isNewUnsavedPost || hasUserModifiedForm || (lastPreviewFingerprint !== null && lastPreviewFingerprint !== initialSavedFingerprint);
+            if (isUnsavedState) {
+                setPreviewStatus('unsaved', 'Previewing unsaved edits');
+            } else {
+                setPreviewStatus('synced', 'Live preview ready');
+            }
+        }
+
+        function markPreviewFrameReady() {
+            if (!isExpectingIframeLoad) {
+                return;
+            }
+            isExpectingIframeLoad = false;
+            hasLoadedPreviewOnce = true;
+            if (previewFallbackTimer) {
+                clearTimeout(previewFallbackTimer);
+                previewFallbackTimer = null;
+            }
+            $previewLoading.addClass('is-hidden').hide();
+            updateReadyBadge();
+        }
+
+        function updateModalHeaderAndLinks() {
+            var rawTitle = ($('#title').val() || '').trim();
+            $('#wpt-lp-table-title').text(rawTitle ? '— ' + rawTitle : '');
+            var externalUrl = $previewBackdrop.attr('data-external-url') || '';
+            if (externalUrl) {
+                $previewExternalLink.attr('href', externalUrl);
+            }
+
+            // Sync shortcode in modal toolbar
+            var shortcodeVal = $('#wpt-shortcode-text').val() || '';
+            if (!shortcodeVal) {
+                var cleanTitle = rawTitle.replace(/[#$%^&*()+=\-\[\]\';,.\/{}|":<>?~\\\\]/g, '');
+                var currentPostId = $('#post_ID').val() || $('input[name="post_ID"]').val() || '';
+                if (currentPostId) {
+                    shortcodeVal = "[Product_Table id='" + currentPostId + "' name='" + cleanTitle + "']";
+                }
+            }
+            if (shortcodeVal) {
+                $('#wpt-lp-shortcode-val').text(shortcodeVal);
+                $('#wpt-lp-copy-shortcode').attr('data-shortcode', shortcodeVal);
+                $('#wpt-lp-shortcode-wrap').show();
+            }
+        }
+
+        function closeLivePreviewModal() {
+            if ($previewBackdrop.length < 1 || $previewBackdrop.prop('hidden')) {
+                return;
+            }
+            if (previewFallbackTimer) {
+                clearTimeout(previewFallbackTimer);
+                previewFallbackTimer = null;
+            }
+            isExpectingIframeLoad = false;
+            $previewBackdrop.prop('hidden', true).removeClass('is-open');
+            $('body').removeClass('wpt-lp-modal-open');
+            try {
+                var iframeDoc = $previewIframe[0] && $previewIframe[0].contentDocument;
+                if (iframeDoc) {
+                    iframeDoc.querySelectorAll('audio, video').forEach(function(media) {
+                        if (!media.paused) {
+                            media.pause();
+                        }
+                    });
+                }
+            } catch (err) {}
+        }
+
+        function submitLivePreviewToIframe(fields, embedBaseUrl) {
+            if (previewFallbackTimer) {
+                clearTimeout(previewFallbackTimer);
+            }
+            isExpectingIframeLoad = true;
+            $previewLoading.removeClass('is-error is-hidden').show();
+            $previewLoadingText.text('Rendering live table preview...');
+            setPreviewStatus('syncing', 'Loading preview...');
+
+            var sep = embedBaseUrl.indexOf('?') !== -1 ? '&' : '?';
+            var actionUrl = embedBaseUrl + sep + '_wpt_pv=' + Date.now();
+
+            var $tempForm = $('<form>', {
+                method: 'POST',
+                action: actionUrl,
+                target: 'wpt_lp_iframe',
+                style: 'display:none;'
+            });
+
+            $.each(fields, function(_, field) {
+                if (typeof field.value === 'string' && field.value.indexOf('\n') !== -1) {
+                    $tempForm.append($('<textarea>', { name: field.name }).val(field.value));
+                } else {
+                    $tempForm.append($('<input>', { type: 'hidden', name: field.name, value: field.value }));
+                }
+            });
+
+            $('body').append($tempForm);
+            $tempForm[0].submit();
+            $tempForm.remove();
+
+            previewFallbackTimer = setTimeout(function() {
+                if (isExpectingIframeLoad) {
+                    isExpectingIframeLoad = false;
+                    $previewLoading.addClass('is-hidden').hide();
+                    updateReadyBadge();
+                }
+            }, 25000);
+        }
+
+        function openLivePreview(forceReload) {
+            if ($previewBackdrop.length < 1) {
+                return;
+            }
+            var embedBaseUrl = $previewBackdrop.attr('data-embed-url') || '';
+            if (!embedBaseUrl) {
+                return;
+            }
+
+            updateModalHeaderAndLinks();
+            $previewBackdrop.prop('hidden', false).addClass('is-open');
+            $('body').addClass('wpt-lp-modal-open');
+
+            var fields = getSerializedPreviewFields();
+            var currentFingerprint = getFormFingerprint(fields);
+            if (!hasLoadedPreviewOnce && !hasUserModifiedForm) {
+                initialSavedFingerprint = currentFingerprint;
+            }
+
+            // Instant 0ms re-open if form inputs have not changed since last rendered preview.
+            if (!forceReload && hasLoadedPreviewOnce && currentFingerprint === lastPreviewFingerprint) {
+                $previewLoading.addClass('is-hidden').hide();
+                updateReadyBadge();
+                return;
+            }
+
+            // Refresh without edits: skip re-posting form and reload transient-backed GET URL directly.
+            if (forceReload && hasLoadedPreviewOnce && currentFingerprint === lastPreviewFingerprint) {
+                if (previewFallbackTimer) {
+                    clearTimeout(previewFallbackTimer);
+                }
+                isExpectingIframeLoad = true;
+                $previewLoading.removeClass('is-error is-hidden').show();
+                $previewLoadingText.text('Refreshing live table preview...');
+                setPreviewStatus('syncing', 'Refreshing preview...');
+                var sep = embedBaseUrl.indexOf('?') !== -1 ? '&' : '?';
+                $previewIframe.attr('src', embedBaseUrl + sep + '_wpt_pv=' + Date.now());
+                return;
+            }
+
+            lastPreviewFingerprint = currentFingerprint;
+            submitLivePreviewToIframe(fields, embedBaseUrl);
+        }
+
+        $(window).on('message', function(e) {
+            var nativeEvent = e.originalEvent || e;
+            if (!nativeEvent || nativeEvent.origin !== window.location.origin) {
+                return;
+            }
+            if (nativeEvent.data && nativeEvent.data.type === 'wptLivePreviewReady') {
+                markPreviewFrameReady();
+            }
+        });
+
+        $previewIframe.on('load', function() {
+            markPreviewFrameReady();
+        });
+
+        function fallbackCopy(text, callback) {
+            var $temp = $('<textarea>');
+            $temp.css({ position: 'absolute', left: '-9999px', top: (window.pageYOffset || document.documentElement.scrollTop) + 'px' });
+            $('body').append($temp);
+            $temp.val(text).select();
+            try {
+                document.execCommand('copy');
+                if (callback) callback();
+            } catch (err) {}
+            $temp.remove();
+        }
+
+        $(document).on('click', '#wpt-lp-copy-shortcode, #wpt-lp-shortcode-val', function(e) {
+            e.preventDefault();
+            var shortcode = $('#wpt-lp-copy-shortcode').attr('data-shortcode') || $('#wpt-lp-shortcode-val').text();
+            if (!shortcode) return;
+
+            var $btn = $('#wpt-lp-copy-shortcode');
+            var $label = $btn.find('.wpt-copy-text');
+            var originalText = $label.text() || 'Copy';
+
+            function showCopied() {
+                $btn.addClass('copied');
+                $label.text('Copied!');
+                setTimeout(function() {
+                    $btn.removeClass('copied');
+                    $label.text(originalText);
+                }, 2000);
+            }
+
+            if (navigator.clipboard && navigator.clipboard.writeText) {
+                navigator.clipboard.writeText(shortcode).then(showCopied).catch(function() {
+                    fallbackCopy(shortcode, showCopied);
+                });
+            } else {
+                fallbackCopy(shortcode, showCopied);
+            }
+        });
+
+        // Click Ctrl+S shortcut pill to save table
+        $(document).on('click', 'p.wpt_ctrl_s', function(e) {
+            e.preventDefault();
+            $('#publish, #save-post, input[name="save"]').first().trigger('click');
+        });
+
+        // Trigger Live Preview directly from All Tables & Dashboard tables
+        $(document).on('click', '.wpt-table-preview-btn', function(e) {
+            e.preventDefault();
+            var $btn = $(this);
+            var embedUrl = $btn.attr('data-embed-url') || '';
+            var externalUrl = $btn.attr('data-external-url') || '';
+            var tableTitle = $btn.attr('data-table-title') || '';
+            var shortcode = $btn.attr('data-shortcode') || '';
+
+            if (!embedUrl) {
+                return;
+            }
+
+            $previewBackdrop.attr('data-embed-url', embedUrl);
+            $previewBackdrop.attr('data-external-url', externalUrl);
+            $('#wpt-lp-table-title').text(tableTitle ? '— ' + tableTitle : '');
+            $previewExternalLink.attr('href', externalUrl || '#');
+
+            if (shortcode) {
+                $('#wpt-lp-shortcode-val').text(shortcode);
+                $('#wpt-lp-copy-shortcode').attr('data-shortcode', shortcode);
+                $('#wpt-lp-shortcode-wrap').show();
+            } else {
+                $('#wpt-lp-shortcode-wrap').hide();
+            }
+
+            $previewBackdrop.prop('hidden', false).addClass('is-open');
+            $('body').addClass('wpt-lp-modal-open');
+
+            isExpectingIframeLoad = true;
+            $previewLoading.removeClass('is-error is-hidden').show();
+            $previewLoadingText.text('Rendering live table preview...');
+            setPreviewStatus('syncing', 'Loading preview...');
+
+            var sep = embedUrl.indexOf('?') !== -1 ? '&' : '?';
+            $previewIframe.attr('src', embedUrl + sep + '_wpt_pv=' + Date.now());
+
+            if (previewFallbackTimer) {
+                clearTimeout(previewFallbackTimer);
+            }
+            previewFallbackTimer = setTimeout(function() {
+                if (isExpectingIframeLoad) {
+                    isExpectingIframeLoad = false;
+                    $previewLoading.addClass('is-hidden').hide();
+                    setPreviewStatus('synced', 'Live preview ready');
+                }
+            }, 25000);
+        });
+
+        $(document).on('click', '#wpt-open-preview-btn, #wpt-top-preview-btn', function(e) {
+            e.preventDefault();
+            openLivePreview(false);
+        });
+
+        $(document).on('click', '#wpt-lp-refresh-btn', function(e) {
+            e.preventDefault();
+            openLivePreview(true);
+        });
+
+        $(document).on('click', '.wpt-lp-device-btn', function(e) {
+            e.preventDefault();
+            var device = $(this).attr('data-device') || 'desktop';
+            $('.wpt-lp-device-btn').removeClass('active');
+            $(this).addClass('active');
+            $previewViewport.removeClass('is-desktop is-tablet is-mobile').addClass('is-' + device);
+        });
+
+        $(document).on('click', '#wpt-lp-close-btn', function(e) {
+            e.preventDefault();
+            closeLivePreviewModal();
+        });
+
+        $previewBackdrop.on('click', function(e) {
+            if (e.target === this) {
+                closeLivePreviewModal();
+            }
+        });
+
+        $(document).on('keydown', function(e) {
+            if (e.key === 'Escape' && $previewBackdrop.hasClass('is-open')) {
+                closeLivePreviewModal();
+            }
+        });
     });
 
     // Expose to global for debugging

@@ -529,9 +529,6 @@ foreach($terms as $term){
                         }
                         ?>
                     </select>
-
-                    
-                    </p>
                 </td>
             </tr>
         </table>

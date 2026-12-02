@@ -128,7 +128,7 @@ if( !function_exists( 'wpt_duplicate_link' ) ){
         // if(isset( $actions['view'] )) unset($actions['view']);
         if(isset( $actions['inline hide-if-no-js'] )) unset($actions['inline hide-if-no-js']);
         if (current_user_can('edit_posts') ) {
-                $actions['duplicate'] = '<a href="' . wp_nonce_url('admin.php?action=wpt_duplicate_as_draft&post=' . $post->ID, basename(__FILE__), 'duplicate_nonce' ) . '" title="Duplicate this Product Table" rel="permalink"><i class="wpt-table"></i> Duplicate</a>';
+                $actions['duplicate'] = '<a href="' . wp_nonce_url('admin.php?action=wpt_duplicate_as_draft&post=' . $post->ID, basename(__FILE__), 'duplicate_nonce' ) . '" title="Duplicate this Product Table" rel="permalink"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="vertical-align: -2px;" aria-hidden="true"><rect x="8" y="8" width="13" height="13" rx="2"/><path d="M4 16c-1.1 0-2-.9-2-2V4c0-1.1.9-2 2-2h10c1.1 0 2 .9 2 2"/><path d="M14.5 11.5v6"/><path d="M11.5 14.5h6"/></svg> Duplicate</a>';
         }
         return $actions;
     }

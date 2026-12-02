@@ -142,26 +142,27 @@ $data = isset( $meta_basics['data'] ) ? $meta_basics['data'] : false;
                 <td>
                     
                 <div class="custom-select-box-wrapper sfl-auto-gen-box">
+                    <?php $pagination_val = ! empty( $meta_basics['pagination'] ) ? $meta_basics['pagination'] : 'on'; ?>
                     <input type="hidden" name="basics[pagination]"
-                     value="<?php echo esc_attr( $meta_basics['pagination'] ?? 'on' ); ?>"
+                     value="<?php echo esc_attr( $pagination_val ); ?>"
                      class="custom-select-box-input" id="wpt_table_ajax_pagination">
                     <div class="wpt-custom-select-boxes">
-                        <div class="wpt-custom-select-box <?php echo isset( $meta_basics['pagination'] ) && $meta_basics['pagination'] == 'on' ? 'active' : ''; ?>"
+                        <div class="wpt-custom-select-box <?php echo $pagination_val === 'on' ? 'active' : ''; ?>"
                         data-value="on">
                             <?php esc_html_e('Number/Paging','woo-product-table');?>
                         </div>
-                        <div class="wpt-custom-select-box <?php echo isset( $meta_basics['pagination'] ) && $meta_basics['pagination'] == 'off' ? 'active' : ''; ?>" 
+                        <div class="wpt-custom-select-box <?php echo $pagination_val === 'off' ? 'active' : ''; ?>" 
                         data-value="off">
                             <?php esc_html_e('Disable','woo-product-table');?>
                         </div>
                         <?php
                         $disabled = ! defined('WPT_PRO_DEV_VERSION') ? 'disabled' : '';
                         ?>
-                        <div class="wpt-custom-select-box <?php echo esc_attr( $disabled ); ?> <?php echo isset( $meta_basics['pagination'] ) && $meta_basics['pagination'] == 'load_more' ? 'active' : ''; ?>"
+                        <div class="wpt-custom-select-box <?php echo esc_attr( $disabled ); ?> <?php echo $pagination_val === 'load_more' ? 'active' : ''; ?>"
                         data-value="load_more">
                             <?php esc_html_e('Load More','woo-product-table');?>
                         </div>
-                        <div class="wpt-custom-select-box <?php echo esc_attr( $disabled ); ?> <?php echo isset( $meta_basics['pagination'] ) && $meta_basics['pagination'] == 'infinite_scroll' ? 'active' : ''; ?>" 
+                        <div class="wpt-custom-select-box <?php echo esc_attr( $disabled ); ?> <?php echo $pagination_val === 'infinite_scroll' ? 'active' : ''; ?>" 
                         data-value="infinite_scroll">
                             <?php esc_html_e('Infinite Scroll','woo-product-table');?>
                         </div>
@@ -443,7 +444,7 @@ $meta_conditions =  get_post_meta( $post->ID, 'conditions', true );
 
             <tr>
                 <th>
-                    <label style="display: inline;width: inherit;" class="wpt_label wpt_column_hide_unhide_tab" for="wpt_wp_force"><?php esc_html_e( 'DataTable', 'woo-product-table' );?></label>
+                    <label style="display: inline;width: inherit;" class="wpt_label wpt_column_hide_unhide_tab" for="wpt_datatable"><?php esc_html_e( 'DataTable', 'woo-product-table' );?></label>
                 </th>
                 <td>
                     <label class="switch">

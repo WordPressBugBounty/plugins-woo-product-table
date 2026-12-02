@@ -14,8 +14,9 @@ if( !function_exists( 'wpt_add_action_links' ) ){
         if( ! wpt_is_premium_installed() ){
             $wpt_links[] = '<a class="wpt-wp-plugin-list-link" href="https://wooproducttable.com/pricing/?utm_source=Product+Table+Dashboard&utm_medium=Free+Version&utm_content=Get+Pro" title="' . esc_attr__( 'Many awesome features is waiting for you', 'woo-product-table' ) . '" target="_blank">'.esc_html__( 'Get Premium','woo-product-table' ).'</a>';
         }
+        $wpt_links[] = '<a href="' . admin_url( 'edit.php?post_type=wpt_product_table&page=wpt-dashboard' ) . '" title="' . esc_attr__( 'Dashboard', 'woo-product-table' ) . '"><strong>' . esc_html__( 'Dashboard', 'woo-product-table' ).'</strong></a>';
         $wpt_links[] = '<a href="' . admin_url( 'post-new.php?post_type=wpt_product_table' ) . '" title="' . esc_attr__( 'Add Table', 'woo-product-table' ) . '">' . esc_html__( 'Create Table', 'woo-product-table' ).'</a>';
-        $wpt_links[] = '<a href="' . admin_url( 'edit.php?post_type=wpt_product_table&page=woo-product-table-config' ) . '" title="' . esc_attr__( 'Table Settings', 'woo-product-table' ) . '">' . esc_html__( 'Table Settings', 'woo-product-table' ) . '</a>';
+        $wpt_links[] = '<a href="' . admin_url( 'edit.php?post_type=wpt_product_table&page=woo-product-table-config' ) . '" title="' . esc_attr__( 'Table Settings', 'woo-product-table' ) . '">' . esc_html__( 'Settings', 'woo-product-table' ) . '</a>';
         // $wpt_links[] = '<a href="https://codeastrology.com/my-support/?utm_source=Product+Table+Dashboard&utm_medium=Free+Version" title="' . esc_attr__( 'CodeAstrology Support', 'woo-product-table' ) . '" target="_blank">'.esc_html__( 'Support','woo-product-table' ).'</a>';
 
         return array_merge( $wpt_links, $links );
@@ -37,7 +38,7 @@ function wpt_browse_plugin_result( $res, $action, $args ){
     $browse_plugins = get_transient( 'codersaiful_browse_plugins' );
 
     if( $browse_plugins ){
-        return $browse_plugins;//As $res
+        return wpt_sort_priority_plugins( $browse_plugins );
     }
     
     
@@ -93,5 +94,51 @@ function wpt_browse_plugin_result( $res, $action, $args ){
             set_transient( 'codersaiful_browse_plugins' , $res, 32000);
     }
     
+    return wpt_sort_priority_plugins( $res );
+}
+
+/**
+ * Sort plugins so priority plugins appear at the top in requested order.
+ *
+ * @param object $res
+ * @return object
+ */
+function wpt_sort_priority_plugins( $res ) {
+    if ( empty( $res ) || empty( $res->plugins ) || ! is_array( $res->plugins ) ) {
+        return $res;
+    }
+
+    $priority_slugs = [
+        'woo-product-table',
+        'woo-min-max-quantity-step-control-single',
+        'wc-quantity-plus-minus-button',
+        'product-sync-master-sheet',
+        'sheet-to-wp-table-for-google-sheet',
+        'woo-add-to-cart-text-change',
+        'ultraaddons-elementor-lite',
+        'ca-quick-view',
+        'anywhere-elementor-template',
+    ];
+
+    $plugin_map = [];
+    $others     = [];
+    foreach ( $res->plugins as $plugin ) {
+        $slug = is_object( $plugin ) ? ( $plugin->slug ?? '' ) : ( $plugin['slug'] ?? '' );
+        if ( $slug ) {
+            $plugin_map[ $slug ] = $plugin;
+        } else {
+            $others[] = $plugin;
+        }
+    }
+
+    $sorted = [];
+    foreach ( $priority_slugs as $slug ) {
+        if ( isset( $plugin_map[ $slug ] ) ) {
+            $sorted[] = $plugin_map[ $slug ];
+            unset( $plugin_map[ $slug ] );
+        }
+    }
+
+    $res->plugins = array_merge( $sorted, array_values( $plugin_map ), $others );
     return $res;
 }

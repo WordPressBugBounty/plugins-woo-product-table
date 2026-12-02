@@ -248,6 +248,15 @@ if ( ! class_exists( __NAMESPACE__ . '\\Expert_Services' ) ) {
 		 */
 		private static function render_review_page( $context ) {
 			$links = self::get_contact_links( $context, 'free-store-review-page' );
+
+			if ( ! empty( $context['key'] ) && $context['key'] === 'product-table-for-woocommerce' ) {
+				if ( empty( $GLOBALS['wpt_topbar_rendered'] ) ) {
+					$wpt_topbar = defined( 'WPT_BASE_DIR' ) ? WPT_BASE_DIR . 'admin/page/topbar.php' : '';
+					if ( $wpt_topbar && file_exists( $wpt_topbar ) ) {
+						include $wpt_topbar;
+					}
+				}
+			}
 			?>
 			<div class="wrap caes-page caes-review-page">
 				<h1 class="caes-notice-anchor" aria-hidden="true"></h1>

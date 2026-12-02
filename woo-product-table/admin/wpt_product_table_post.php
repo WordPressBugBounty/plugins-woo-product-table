@@ -86,8 +86,8 @@ if( ! function_exists( 'wpt_shortcode_column_head' ) ){
     function wpt_shortcode_column_head($default){
 
         if ( 'wpt_product_table' == get_post_type() ){
-        $default['wpt_shortcode'] = "Shortcode";
-		if(isset( $default['date'] )) unset($default['date']);
+            $default['wpt_shortcode'] = __( 'Embed Shortcode (1-Click Copy)', 'woo-product-table' );
+            if(isset( $default['date'] )) unset($default['date']);
         }
         return $default;
     }
@@ -99,14 +99,18 @@ if( ! function_exists( 'wpt_shortcode_column_content' ) ){
     function wpt_shortcode_column_content($column_name, $post_id){
 
         if ($column_name == 'wpt_shortcode') {
-            $post_title = get_the_title( $post_id );
-            $post_title = preg_replace( '/[#$%^&*()+=\-\[\]\';,.\/{}|":<>?~\\\\]/',"$1", $post_title );
-			?>
-			<input class='wpt_auto_select_n_copy' type='text'
-			 value='[Product_Table id="<?php echo esc_attr( absint( $post_id ) ); ?>" name="<?php echo esc_attr( $post_title ); ?>"]' id='wpt_shotcode_content_<?php echo esc_attr( absint( $post_id ) ); ?>' readonly>
-			 <a class="button button-primary wpt_copy_button_metabox wpt_copy_button_metabox-column" data-target_id="wpt_shotcode_content_<?php echo esc_attr( absint( $post_id ) ); ?>"><?php echo esc_html__( 'Copy','woo-product-table' ); ?></a>
-			 <p class="wpt_shotcode_content_column wpt_shotcode_content_<?php echo esc_attr( absint( $post_id ) ); ?>"></p>
-			<?php
+            $post_title  = get_the_title( $post_id );
+            $clean_title = preg_replace( '/[#$%^&*()+=\-\[\]\';,.\/{}|":<>?~\\\\]/', '', $post_title );
+            $shortcode   = sprintf( '[Product_Table id="%d" name="%s"]', absint( $post_id ), esc_attr( $clean_title ) );
+            ?>
+            <div class="wpt-shortcode-field">
+                <code class="wpt-shortcode-text"><?php echo esc_html( $shortcode ); ?></code>
+                <button type="button" class="wpt-copy-btn" title="<?php esc_attr_e( 'Click to Copy Shortcode', 'woo-product-table' ); ?>">
+                    <i class="wpt-copy"></i> <?php esc_html_e( 'Copy', 'woo-product-table' ); ?>
+                </button>
+            </div>
+            <input type="hidden" class="wpt_auto_select_n_copy" value="<?php echo esc_attr( $shortcode ); ?>" id="wpt_shotcode_content_<?php echo esc_attr( absint( $post_id ) ); ?>">
+            <?php
         }  
     }
 }

@@ -8,7 +8,7 @@
  * Author URI: https://wooproducttable.com/?utm_source=WPT+Plugin+Dashboard&utm_medium=Free+Version
  * Tags: wooproducttable, woocommerce product list,woocommerce product table, wc product table, product grid view, inventory, shop product table
  * 
- * Version: 6.1.5
+ * Version: 6.1.7
  * Requires at least:    6.2
  * Tested up to:         7.1
  * WC requires at least: 6.2.2
@@ -44,7 +44,7 @@ if( ! defined( 'WPT_PLUGIN_BASE_FOLDER' ) ){
 }
 
 if( ! defined( 'WPT_DEV_VERSION' ) ){
-    define( 'WPT_DEV_VERSION', '6.1.5.0' );
+    define( 'WPT_DEV_VERSION', '6.1.7.0' );
 }
 
 if( ! defined( 'WPT_CAPABILITY' ) ){
@@ -89,8 +89,6 @@ if( ! defined( 'WPT_OPTION_KEY' ) ){
 
 //Check if previous Premium plugin available
 $wpt_old_pro_dir = trailingslashit( WP_PLUGIN_DIR ) . 'woo-product-table-pro';
-
-
 
 /**
  * Default Configuration for WOO Product Table Pro
@@ -512,6 +510,7 @@ if( ! class_exists('WPT_Product_Table') ){
              * 
              */
             //include_once $this->path('BASE_DIR','includes/wpt_product_table_post.php');
+            include_once $this->path('BASE_DIR','includes/live-preview.php');
             include_once $this->path('BASE_DIR','includes/enqueue.php');
             
             // Include Export Handler
@@ -571,7 +570,7 @@ if( ! class_exists('WPT_Product_Table') ){
         /**
          * Getting Device Object Info by Using Mobile_Detect Class
          * 
-         * @param type $userAgent
+         * @param null|string $userAgent
          * @return \Mobile_Detect Object
          */
         public static function detectDevice( $userAgent = null ) {
@@ -581,7 +580,7 @@ if( ! class_exists('WPT_Product_Table') ){
         /**
          * Set Path
          * 
-         * @param type $path_array
+         * @param array $path_array
          * 
          * @since 1.0.0
          */
@@ -596,7 +595,7 @@ if( ! class_exists('WPT_Product_Table') ){
          * Set Path as like Constant Will Return Full Path
          * Name should like Constant and full Capitalize
          * 
-         * @param type $name
+         * @param string $name
          * @return string
          */
         public function path( $name, $_complete_full_file_path = false ) {

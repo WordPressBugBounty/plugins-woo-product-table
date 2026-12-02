@@ -41,31 +41,35 @@ class Enable_Column extends Base{
          * @since 3.2.5.5.final8
          */
         if( $shortcode->table_type == 'advance_table' ){
-            self::$message_col = isset( $shortcode->_enable_cols['message'] ); //If available, value will be true
+            self::$message_col = is_array( $shortcode->_enable_cols ) && isset( $shortcode->_enable_cols['message'] ); //If available, value will be true
             
-            self::$inner_items = array_column( $shortcode->column_settings, 'items' );
+            if( is_array( $shortcode->column_settings ) && ! empty( $shortcode->column_settings ) ){
+                self::$inner_items = array_column( $shortcode->column_settings, 'items' );
 
-            foreach( $shortcode->column_settings as $key=>$items){
-                if( ! isset( $items['items'] ) ) continue;
+                foreach( $shortcode->column_settings as $key=>$items){
+                    if( ! isset( $items['items'] ) || ! is_array( $items['items'] ) ) continue;
 
-                $m_index = array_search( 'message', $items['items'] );
-                
-                if( is_int( $m_index ) ){
+                    $m_index = array_search( 'message', $items['items'] );
                     
-                    unset($shortcode->column_settings[$key]['items'][$m_index]);
-                    self::$message_col = true;
-                    break;
+                    if( is_int( $m_index ) ){
+                        
+                        unset($shortcode->column_settings[$key]['items'][$m_index]);
+                        self::$message_col = true;
+                        break;
+                    }
+                    
                 }
-                
+            } else {
+                self::$inner_items = [];
             }
 
-            if( self::$message_col ){
+            if( self::$message_col && is_array( $shortcode->_enable_cols ) ){
                 unset($shortcode->_enable_cols['message']);
                 add_action( 'woocommerce_before_add_to_cart_quantity', 'wpt_add_custom_message_field' );
             }
         }
         //If set Only Product Variation
-        if( $shortcode->req_product_type == 'product_variation' ){
+        if( $shortcode->req_product_type == 'product_variation' && is_array( $shortcode->_enable_cols ) ){
             /**
              * We have remove @version 3.3.8.1 because, in category item
              * we have taken parent product it when it variation product.

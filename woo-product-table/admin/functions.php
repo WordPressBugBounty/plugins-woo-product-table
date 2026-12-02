@@ -64,37 +64,7 @@ if (!function_exists('wpt_default_option')) {
     }
 }
 
-/**
- * Remove empty Array value from an Multi-dimensional Array
- * I have taken help from a stackoverflow tips.
- *
- * @param array $array Obviously should be an Array
- * @return array
- * 
- * @link https://stackoverflow.com/questions/9895130/recursively-remove-empty-elements-and-subarrays-from-a-multi-dimensional-array
- * 
- */
-function wpt_remove_empty_value_from_array($array)
-{
-
-
-    if (! is_array($array)) return $array;
-
-    foreach ($array as $key => &$value) {
-        if (! is_bool($value) && empty($value)) {
-            unset($array[$key]);
-        } else {
-            if (is_array($value)) {
-                $value = wpt_remove_empty_value_from_array($value);
-                if (! is_bool($value) && empty($value)) {
-                    unset($array[$key]);
-                }
-            }
-        }
-    }
-
-    return $array;
-}
+// wpt_remove_empty_value_from_array() is defined in includes/live-preview.php.
 
 
 
@@ -176,21 +146,6 @@ if (!function_exists('wpt_admin_responsive_tab')) {
     }
 }
 //add_filter( 'wpto_admin_tab_array', 'wpt_admin_responsive_tab' );
-
-if (!function_exists('wpt_admin_responsive_tab_save')) {
-    /**
-     * Save Responsive Tab Data
-     * @since 5.0.3.0
-     * @param array $save_tab_array
-     * @return array
-     */ 
-    function wpt_admin_responsive_tab_save($save_tab_array)
-    {
-        $save_tab_array['responsive'] = 'responsive';
-        return $save_tab_array;
-    }
-}
-add_filter('wpto_save_tab_array', 'wpt_admin_responsive_tab_save');
 
 if (!function_exists('wpt_column_style_for_all')) {
 
@@ -291,7 +246,7 @@ if (!function_exists('wpt_column_style_for_all')) {
                     <a href="https://wooproducttable.com/docs/doc/table-options/show-hide-inner-items-by-clicking/" target="_blank" class="wpt-doc-lick">Helper doc</a>
                     <br><label>Toggle Text</label>
                     <input style="display: inline;" type="text" class="" name="column_settings[check][toggle_label]" value="">
-                    <p>To show Hide Column or as Item inside Column, Check it.</p>
+                    <p><?php echo esc_html__( 'Enable this to show or hide inner items when clicked.', 'woo-product-table' ); ?></p>
                 </div>
             <?php } ?>
         </div>
@@ -327,60 +282,6 @@ if (!function_exists('wpt_convert_style_from_arr')) {
         return $style_string;
     }
 }
-
-if (!function_exists('wpt_data_manipulation_on_save')) {
-
-    /**
-     * Args Manipulation from Basic Tab
-     * Used Filter:
-     * $tab_data = apply_filters( 'wpto_tab_data_on_save', $tab_data, $tab, $post_id, $save_tab_array );
-     * @since 2.8.3.5
-     * 
-     * @param array $tab_data Data of current saving tab
-     * @param string $tab Current saving tab name
-     * @param int $post_id Current post ID
-     * @param array $save_tab_array Array of all saving tabs
-     * @return array
-     */
-    function wpt_data_manipulation_on_save($tab_data, $tab, $post_id, $save_tab_array)
-    {
-
-        if ('basics' == $tab && is_array($tab_data)) {
-
-            /**
-             * Query Relation for Taxonomy added
-             * @version 2.8.3.5
-             */
-            $query_relation = ! isset($tab_data['query_relation']) ? 'IN' : $tab_data['query_relation'];
-            $query_relation = $tab_data['query_relation'] ?? 'IN';
-
-            $data = isset($tab_data['data']) ? $tab_data['data'] : false;
-            $terms_string = 'terms';
-            $terms = isset($data[$terms_string]) ? $data[$terms_string] : false;
-            if (is_array($terms)) {
-                foreach ($terms as $term_key => $term_ids) {
-                    $term_key_IN = $term_key . '_' . $query_relation; //IN
-                    $tab_data['args']['tax_query'][$term_key_IN] = array(
-                        'taxonomy'      => $term_key,
-                        'field'         => 'id',
-                        'terms'         => $term_ids, //Array of Term's IDs
-                        'operator'      => 'IN' //$query_relation,//
-                    );
-                }
-            }
-        }
-        //        if( 'column_settings' == $tab && is_array( $tab_data ) ){
-        //            foreach( $tab_data as $per_key => $per_data ){
-        //                if( !empty( $per_key ) && is_array( $per_data ) ){
-        //                    $tab_data[$per_key]['style_str'] = isset( $per_data['style'] ) && is_array( $per_data['style'] ) ? wpt_convert_style_from_arr( $per_data['style'] ) : '';
-        //                }
-        //            }
-        //        }
-
-        return $tab_data;
-    }
-}
-add_filter('wpto_tab_data_on_save', 'wpt_data_manipulation_on_save', 10, 4);
 
 if (! function_exists('wpt_add_tabs')) {
     /**

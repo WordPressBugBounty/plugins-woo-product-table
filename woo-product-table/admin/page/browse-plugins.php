@@ -1,4 +1,4 @@
-<div class="wrap wpt_wrap wpt-content">
+<div class="wrap wpt_wrap wpt-content wpt-browse-plugins-page">
     <h1 class="wp-heading "></h1>
     <div class="fieldwrap">
 

@@ -448,7 +448,7 @@
                                 <label class="wpt_label" for="wpt_table_query_by_url">Query by URL</label>
                             </div>
                             <div class="form-field col-lg-6">
-                                <select saiful="config[query_by_url]" id="wpt_table_instant_search_filter" class="wpt_fullwidth ua_input">
+                                <select saiful="config[query_by_url]" id="wpt_table_query_by_url" class="wpt_fullwidth ua_input">
                                     <option value="">Default</option>
                                     <option value="0">Off</option>
                                     <option value="1">On</option>

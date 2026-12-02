@@ -527,6 +527,7 @@ div.wpt-wrap.wpt-wrap .wpt-tr-tag.stock_status_outofstock input[type=checkbox]+l
 
  flex-wrap: wrap;
  flex-direction: column;
+ align-items: flex-start;
  flex-basis: 100%;
 }
 .wpt_action form.variations_form.cart .single_variation_wrap,

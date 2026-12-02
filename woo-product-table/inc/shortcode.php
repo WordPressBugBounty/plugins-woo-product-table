@@ -579,9 +579,19 @@ class Shortcode extends Shortcode_Base{
 
         set_query_var( $this->req_post_type, $this->table_id );
 
-        $this->is_table = $this->table_id && $this->post_type == $this->req_post_type && $this->status == 'publish';
+        $is_preview_request   = is_preview() || wp_doing_ajax() || ! empty( $_GET['wpt_embed_preview'] ) || ! empty( $_GET['wpt_live_preview'] ) || ! empty( $atts['preview_mode'] );
+        $is_authorized_preview = is_user_logged_in()
+            && in_array( $this->status, array( 'draft', 'pending', 'future', 'private', 'auto-draft' ), true )
+            && current_user_can( 'edit_post', $this->table_id )
+            && $is_preview_request;
+
+        $this->is_table = $this->table_id && $this->post_type == $this->req_post_type && ( 'publish' === $this->status || $is_authorized_preview );
         if( ! $this->is_table && ! empty( $this->atts ) ){
             return Msg::not_found($this);
+        }
+
+        if ( ( ! empty( $_GET['wpt_live_preview'] ) || ! empty( $atts['preview_mode'] ) ) && function_exists( 'wpt_activate_live_preview_context' ) ) {
+            wpt_activate_live_preview_context( $this->table_id );
         }
 
           
@@ -715,6 +725,15 @@ class Shortcode extends Shortcode_Base{
         $this->_enable_cols = apply_filters('wpt_enabled_column', $this->_enable_cols, $this);
 
         $this->column_settings = apply_filters( 'wpto_column_settings', $column_settings, $this->table_id, $this->_enable_cols );
+        if( ! is_array( $this->column_settings ) ){
+            $this->column_settings = [];
+        }
+        if( ! is_array( $this->_enable_cols ) ){
+            $this->_enable_cols = [];
+        }
+        if( ! is_array( $this->column_array ) ){
+            $this->column_array = [];
+        }
         
         /**
          * Actually this option has come from condition tab 

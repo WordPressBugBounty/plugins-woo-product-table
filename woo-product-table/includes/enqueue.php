@@ -15,7 +15,9 @@ if( !function_exists( 'wpt_enqueue' ) ){
      */
    function wpt_enqueue(){
         global $post;
-        $pass = is_a($post, 'WP_Post') && has_shortcode($post->post_content, 'Product_Table') || is_woocommerce() || ( is_a($post, 'WP_Post') && $post->post_type === 'wpt_product_table' ) || ( is_a($post, 'WP_Post') && strpos( $post->post_content, 'wpt' ) !== false );
+        $is_live_preview  = ! empty( $_GET['wpt_live_preview'] ) && is_user_logged_in();
+        $is_embed_preview = $is_live_preview && ! empty( $_GET['wpt_embed_preview'] );
+        $pass = $is_live_preview || ( is_a($post, 'WP_Post') && has_shortcode($post->post_content, 'Product_Table') ) || is_woocommerce() || ( is_a($post, 'WP_Post') && $post->post_type === 'wpt_product_table' ) || ( is_a($post, 'WP_Post') && strpos( $post->post_content, 'wpt' ) !== false );
 
         if( ! $pass ) return;
 
@@ -28,11 +30,17 @@ if( !function_exists( 'wpt_enqueue' ) ){
        
        //jQuery file including. jQuery is a already registerd to WordPress
        wp_enqueue_script( 'jquery' );
-       wp_enqueue_script( 'wc-cart-fragments' );
+       if ( ! $is_embed_preview ) {
+           wp_enqueue_script( 'wc-cart-fragments' );
+       }
        wp_enqueue_script( 'wc-add-to-cart-variation' );
 
+       $wpt_custom_deps = $is_embed_preview
+           ? array( 'jquery', 'wc-add-to-cart-variation' )
+           : array( 'jquery', 'wc-cart-fragments', 'wc-add-to-cart-variation' );
+
        //register wpt-custom-js
-       wp_register_script( 'wpt-custom-js', WPT_Product_Table::getPath('BASE_URL') . 'assets/js/custom.js', array( 'jquery','wc-cart-fragments','wc-add-to-cart-variation' ), WPT_DEV_VERSION, true );
+       wp_register_script( 'wpt-custom-js', WPT_Product_Table::getPath('BASE_URL') . 'assets/js/custom.js', $wpt_custom_deps, WPT_DEV_VERSION, true );
 
        // Enqueue the registered script
        wp_enqueue_script( 'wpt-custom-js' );

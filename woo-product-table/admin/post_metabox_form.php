@@ -161,11 +161,21 @@
     ?>
     
     <div class="form_bottom form_bottom_submit_button wrapper_<?php echo esc_attr( $ajax_submit_btn ); ?> ultraaddons-button-wrapper ultraaddons-panel no-background">
-        <button type="submit" style="display: none;"
-                name="wpt_post_submit" 
-                data-title="<?php echo esc_attr( $post_title ); ?>" 
-                class="button-primary button-primary primary button <?php echo esc_attr( $ajax_submit_btn ); ?>"
-                ><?php esc_html_e( 'Save Change', 'woo-product-table' );?></button>
+        <input type="hidden" name="post_status" value="publish" />
+        <button type="button"
+                id="wpt-open-preview-btn"
+                class="button wpt-preview-submit-btn">
+            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 12s3-7 10-7 10 7 10 7-3 7-10 7-10-7-10-7Z"/><circle cx="12" cy="12" r="3"/></svg>
+            <span><?php esc_html_e( 'Live Preview', 'woo-product-table' ); ?></span>
+        </button>
+        <button type="submit"
+                name="wpt_post_submit"
+                id="wpt-save-table-btn"
+                data-title="<?php echo esc_attr( $post_title ); ?>"
+                class="button-primary button-primary primary button wpt-save-submit-btn <?php echo esc_attr( $ajax_submit_btn ); ?>">
+            <i class="wpt-floppy" aria-hidden="true"></i>
+            <span><?php esc_html_e( 'Save Change', 'woo-product-table' ); ?></span>
+        </button>
     </div>
 </div>
 

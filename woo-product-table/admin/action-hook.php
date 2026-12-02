@@ -180,6 +180,7 @@ if( !function_exists( 'wpt_configure_basic_part' ) ){
                 <td>
                     <div class="wpt-form-info">
                         <?php wpt_doc_link('https://wooproducttable.com/docs/doc/table-options/customize-add-to-card-icon/') ?>
+                        <p><?php esc_html_e( 'Choose how the Add to Cart icon is displayed on button: no icon, icon only, left or right.', 'woo-product-table' ); ?></p>
                     </div> 
                 </td>
             </tr>
@@ -239,6 +240,7 @@ if( !function_exists( 'wpt_configure_basic_part' ) ){
                 <td>
                     <div class="wpt-form-info">
                         <?php wpt_doc_link('https://wooproducttable.com/docs/doc/advance-uses/floating-cart-options/'); ?>
+                        <p><?php esc_html_e( 'Display a sticky floating cart button on your product table page.', 'woo-product-table' ); ?></p>
                     </div> 
                 </td>
             </tr>
@@ -257,6 +259,7 @@ if( !function_exists( 'wpt_configure_basic_part' ) ){
                 <td>
                     <div class="wpt-form-info">
                         <?php wpt_doc_link('https://wooproducttable.com/docs/doc/advance-uses/floating-cart-options/') ?>
+                        <p><?php esc_html_e( 'Set the background color for the floating cart button or bar.', 'woo-product-table' ); ?></p>
                     </div> 
                 </td>
             </tr>
@@ -280,6 +283,7 @@ if( !function_exists( 'wpt_configure_basic_part' ) ){
                 <td>
                     <div class="wpt-form-info">
                         <?php wpt_doc_link('https://wooproducttable.com/docs/doc/advance-uses/floating-cart-options/'); ?>
+                        <p><?php esc_html_e( 'Choose floating cart position on screen (e.g. Bottom Right, Top Left).', 'woo-product-table' ); ?></p>
                     </div> 
                 </td>
             </tr>
@@ -297,6 +301,7 @@ if( !function_exists( 'wpt_configure_basic_part' ) ){
                 <td>
                     <div class="wpt-form-info">
                         <?php wpt_doc_link('https://wooproducttable.com/docs/doc/advance-uses/floating-cart-options/'); ?>
+                        <p><?php esc_html_e( 'Set floating cart button diameter size in pixels. Default is 70.', 'woo-product-table' ); ?></p>
                     </div> 
                 </td>
             </tr>
@@ -445,6 +450,7 @@ if( !function_exists( 'wpt_configure_basic_part' ) ){
                 <td>
                     <div class="wpt-form-info">
                         <?php wpt_doc_link('https://wooproducttable.com/docs/doc/advance-uses/show-product-in-new-same-tab/'); ?>
+                        <p><?php esc_html_e( 'Choose whether clicking a product title or thumbnail opens in a new tab or same tab.', 'woo-product-table' ); ?></p>
                     </div> 
                 </td>
             </tr>
@@ -467,6 +473,7 @@ if( !function_exists( 'wpt_configure_basic_part' ) ){
                 <td>
                     <div class="wpt-form-info">
                         <?php wpt_doc_link('https://wooproducttable.com/docs/doc/table-options/disable-categories-tag-link/'); ?>
+                        <p><?php esc_html_e( 'Enable or disable clickable links on category and tag terms inside table cells.', 'woo-product-table' ); ?></p>
                     </div> 
                 </td>
             </tr>
@@ -509,6 +516,7 @@ if( !function_exists( 'wpt_configure_basic_part' ) ){
                 <td>
                     <div class="wpt-form-info">
                         <?php wpt_doc_link('https://wooproducttable.com/docs/doc/table-options/disable-enable-add-to-cart-popup-notice/'); ?>
+                        <p><?php esc_html_e( 'Show or hide popup confirmation message when adding products to cart.', 'woo-product-table' ); ?></p>
                     </div> 
                 </td>
             </tr>
@@ -571,7 +579,7 @@ if( !function_exists( 'wpt_configure_basic_part' ) ){
                             <label class="wpt_label" for="wpt_table_query_by_url"><?php esc_html_e( 'Query by URL', 'woo-product-table' ); ?></label>
                         </div>
                         <div class="form-field col-lg-6">
-                            <select name="<?php echo esc_attr( $field_name ); ?>[query_by_url]" id="wpt_table_instant_search_filter" class="wpt_fullwidth ua_input" >
+                            <select name="<?php echo esc_attr( $field_name ); ?>[query_by_url]" id="wpt_table_query_by_url" class="wpt_fullwidth ua_input" >
                                 <?php wpt_default_option( $page ) ?>
                                 <option value="0" <?php wpt_selected( 'query_by_url', '0', $current_config_value ); ?>><?php esc_html_e( 'Off', 'woo-product-table' ); ?></option>
                                 <option value="1" <?php wpt_selected( 'query_by_url', '1', $current_config_value ); ?>><?php esc_html_e( 'On', 'woo-product-table' ); ?></option>
@@ -582,6 +590,7 @@ if( !function_exists( 'wpt_configure_basic_part' ) ){
                 <td>
                     <div class="wpt-form-info">
                         <?php wpt_doc_link('https://wooproducttable.com/docs/doc/table-options/how-to-show-hide-query-url/'); ?>
+                        <p><?php esc_html_e( 'Allow filtering or sorting table data directly using URL query parameters.', 'woo-product-table' ); ?></p>
                     </div> 
                 </td>
             </tr>
@@ -602,7 +611,7 @@ if( !function_exists( 'wpt_configure_basic_part' ) ){
                 </td>
                 <td>
                     <div class="wpt-form-info">
-                        
+                        <p><?php esc_html_e( 'Calculate cart quantities per unique product or across all item variations.', 'woo-product-table' ); ?></p>
                     </div> 
                 </td>
             </tr>
@@ -1509,6 +1518,7 @@ if( !function_exists( 'wpto_admin_configuration_form_top_free' ) ){
             <td>
                 <div class="wpt-form-info">
                     <?php wpt_doc_link('https://wooproducttable.com/doc/advance-uses/sort-table-column/') ?>
+                    <p><?php esc_html_e( 'Allow visitors to sort table columns alphabetically or numerically on frontend.', 'woo-product-table' ); ?></p>
                 </div> 
             </td>
         </tr>

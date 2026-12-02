@@ -36,7 +36,9 @@ if( !function_exists( 'wpt_admin_enqueue' ) ){
         wp_enqueue_style( 'ultraaddons-css', WPT_Product_Table::getPath( 'BASE_URL' ) . 'assets/css/admin-common.css', array(), WPT_DEV_VERSION, 'all' );
         
         
-        wp_enqueue_style( 'wpt-admin', WPT_Product_Table::getPath( 'BASE_URL' ) . 'assets/css/admin.css', array('select2'), WPT_DEV_VERSION, 'all' );
+        $admin_css_file = WPT_Product_Table::getPath( 'BASE_DIR' ) . 'assets/css/admin.css';
+        $admin_css_ver  = file_exists( $admin_css_file ) ? filemtime( $admin_css_file ) : WPT_DEV_VERSION;
+        wp_enqueue_style( 'wpt-admin', WPT_Product_Table::getPath( 'BASE_URL' ) . 'assets/css/admin.css', array('select2'), $admin_css_ver, 'all' );
 
         wpt_admin_notice_css_file_load();
 
@@ -92,7 +94,9 @@ if( !function_exists( 'wpt_admin_js_fast_load' ) ){
         }
         //wp_enqueue_script( 'select2-wpt' );
 
-        wp_enqueue_script( 'wpt-admin', WPT_Product_Table::getPath( 'BASE_URL' ) . 'assets/js/admin.js', array( 'jquery','select2-wpt' ), WPT_DEV_VERSION, true );
+        $admin_js_file = WPT_Product_Table::getPath( 'BASE_DIR' ) . 'assets/js/admin.js';
+        $admin_js_ver = file_exists( $admin_js_file ) ? filemtime( $admin_js_file ) : WPT_DEV_VERSION;
+        wp_enqueue_script( 'wpt-admin', WPT_Product_Table::getPath( 'BASE_URL' ) . 'assets/js/admin.js', array( 'jquery','select2-wpt' ), $admin_js_ver, true );
         
         $ajax_url = admin_url( 'admin-ajax.php' );
         $version = class_exists( 'WOO_Product_Table' ) && WOO_Product_Table::getVersion() ? __( 'WTP Pro: ', 'woo-product-table' ) . WOO_Product_Table::getVersion() : WPT_DEV_VERSION;

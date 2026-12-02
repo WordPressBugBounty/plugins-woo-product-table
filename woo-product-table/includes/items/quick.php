@@ -3,7 +3,7 @@ $product_id      = $product->get_id();
 if(shortcode_exists('bizzview')){
     echo do_shortcode( '[bizzview id="' . esc_attr( $product_id ) . '"]' );  
 }else{
-    $text = $config_value['quick_view_btn_text'] ?? __( 'Qiuck View', 'woo-product-table' );
+    $text = $config_value['quick_view_btn_text'] ?? __( 'Quick View', 'woo-product-table' );
 
     /**
      * Quick View Column Default validation.

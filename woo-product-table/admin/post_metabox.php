@@ -16,12 +16,91 @@ if( ! function_exists( 'wpt_shortcode_metabox' ) ){
      */
     function wpt_shortcode_metabox(){
 
-        add_meta_box( 'wpt_shortcode_metabox_id', 'Shortcode', 'wpt_shortcode_metabox_render', 'wpt_product_table', 'normal' );
         add_meta_box( 'wpt_shortcode_configuration_metabox_id', 'Table Modification', 'wpt_shortcode_configuration_metabox_render', 'wpt_product_table', 'normal' ); //Added at 4.1.4
         //add_meta_box( 'wpt_column_panel_metabox_id', __( 'Available Columns', 'woo-product-table' ), 'wpt_column_panel_metabox_render', 'wpt_product_table', 'side', 'low' ); //Added at 4.1.4
         
     }
 }
+
+if( ! function_exists( 'wpt_render_inline_shortcode_box' ) ){
+    /**
+     * Render Shortcode card directly beside Title field via edit_form_after_title
+     * so Title and Shortcode sit cleanly side-by-side above Table Modification.
+     */
+    function wpt_render_inline_shortcode_box( $post ){
+        if ( ! isset( $post->post_type ) || 'wpt_product_table' !== $post->post_type ) {
+            return;
+        }
+        ?>
+        <div id="wpt_shortcode_metabox_id" class="wpt-top-shortcode-card">
+            <div class="inside">
+                <?php wpt_shortcode_metabox_render(); ?>
+            </div>
+        </div>
+        <?php
+    }
+}
+add_action( 'edit_form_after_title', 'wpt_render_inline_shortcode_box' );
+
+if( ! function_exists( 'wpt_remove_publish_metabox' ) ){
+    /**
+     * Ensure default WordPress Publish metabox is always removed on product table edit screen.
+     */
+    function wpt_remove_publish_metabox(){
+        remove_meta_box( 'submitdiv', 'wpt_product_table', 'side' );
+    }
+}
+add_action( 'add_meta_boxes_wpt_product_table', 'wpt_remove_publish_metabox', 99 );
+
+if( ! function_exists( 'wpt_product_table_screen_layout_columns' ) ){
+    /**
+     * Restrict Product Table post edit screen to a clean single full-width column.
+     */
+    function wpt_product_table_screen_layout_columns( $columns ){
+        $columns['wpt_product_table'] = 1;
+        return $columns;
+    }
+}
+add_filter( 'screen_layout_columns', 'wpt_product_table_screen_layout_columns' );
+
+if( ! function_exists( 'wpt_product_table_single_column_layout' ) ){
+    /**
+     * Force 1-column layout so no blank sidebar space remains after removing Publish box.
+     */
+    function wpt_product_table_single_column_layout(){
+        return 1;
+    }
+}
+add_filter( 'get_user_option_screen_layout_wpt_product_table', 'wpt_product_table_single_column_layout' );
+
+if( ! function_exists( 'wpt_force_publish_status_on_save' ) ){
+    /**
+     * Automatically publish product tables when saved via the Table Editor form
+     * (preserving auto-draft on initial page load so default tab values still populate).
+     */
+    function wpt_force_publish_status_on_save( $data, $postarr ){
+        if ( defined( 'DOING_AUTOSAVE' ) && DOING_AUTOSAVE ) {
+            return $data;
+        }
+        if ( ! isset( $data['post_type'] ) || 'wpt_product_table' !== $data['post_type'] ) {
+            return $data;
+        }
+        $nonce = sanitize_text_field( wp_unslash( $_POST['wpt_shortcode_nonce_value'] ?? '' ) );
+        if ( empty( $nonce ) || ! wp_verify_nonce( $nonce, plugin_basename( __FILE__ ) ) ) {
+            return $data;
+        }
+
+        $ptype = get_post_type_object( 'wpt_product_table' );
+        if ( $ptype && isset( $ptype->cap->publish_posts ) && current_user_can( $ptype->cap->publish_posts ) ) {
+            if ( isset( $data['post_status'] ) && in_array( $data['post_status'], array( 'auto-draft', 'draft', 'pending' ), true ) ) {
+                $data['post_status'] = 'publish';
+            }
+        }
+
+        return $data;
+    }
+}
+add_filter( 'wp_insert_post_data', 'wpt_force_publish_status_on_save', 10, 2 );
 
 if( ! function_exists( 'wpt_column_panel_metabox_render' ) ){
 
@@ -85,24 +164,40 @@ if( ! function_exists( 'wpt_shortcode_metabox_render' ) ){
     function wpt_shortcode_metabox_render(){
         global $post;
         $curent_post_id = $post->ID;
-        $post_title = preg_replace( '/[#$%^&*()+=\-\[\]\';,.\/{}|":<>?~\\\\]/',"$1", $post->post_title );
+        $raw_title = html_entity_decode( wp_strip_all_tags( (string) $post->post_title ), ENT_QUOTES, 'UTF-8' );
+        $post_title = preg_replace( '/[#$%^&*()+=\-\[\]\';,.\/{}|":<>?~\\\\]/', '', $raw_title );
+        $post_title = trim( preg_replace( '/\s+/', ' ', $post_title ) );
+        $is_published = isset( $post->post_status ) && 'publish' === $post->post_status;
         ?>
+        <div class="wpt-shortcode-card-head">
+            <span class="wpt-shortcode-card-label">
+                <?php esc_html_e( 'Shortcode', 'woo-product-table' ); ?>
+                <span class="wpt-shortcode-id-pill">#<?php echo esc_html( absint( $curent_post_id ) ); ?></span>
+            </span>
+            <span class="wpt-shortcode-quick-links">
+                <button type="button" id="wpt-top-preview-btn" class="wpt-shortcode-preview-btn" title="<?php esc_attr_e( 'Open Live Table Preview', 'woo-product-table' ); ?>">
+                    <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 12s3-7 10-7 10 7 10 7-3 7-10 7-10-7-10-7Z"/><circle cx="12" cy="12" r="3"/></svg>
+                    <span><?php esc_html_e( 'Preview', 'woo-product-table' ); ?></span>
+                </button>
+                <span aria-hidden="true">·</span>
+                <a href="<?php echo esc_url( admin_url( 'post-new.php?post_type=page' ) ); ?>"><?php esc_html_e( 'Create new page', 'woo-product-table' ); ?></a>
+                <span aria-hidden="true">·</span>
+                <a href="<?php echo esc_url( admin_url( 'edit.php?post_type=page' ) ); ?>"><?php esc_html_e( 'All Pages', 'woo-product-table' ); ?></a>
+            </span>
+        </div>
+
         <div class="wpt-shortcode-box-inside">
             <input type="text" value="[Product_Table id='<?php echo esc_attr( absint( $curent_post_id ) ); ?>' name='<?php echo esc_attr( $post_title ); ?>']" class="wpt_auto_select_n_copy wpt_meta_box_shortcode mb-text-input mb-field" id="wpt_metabox_copy_content" readonly>
-            <a  class="button button-primary wpt_copy_button_metabox" data-target_id="wpt_metabox_copy_content">Copy</a>
+            <a class="button button-primary wpt_copy_button_metabox" data-target_id="wpt_metabox_copy_content"><?php esc_html_e( 'Copy', 'woo-product-table' ); ?></a>
             <p class="wpt_metabox_copy_content"></p>
         </div>
 
         <p class="wpt-shorcode-render-box">
-            <strong>First Publish Product Table</strong> and then 
-            copy this shortcode and paste to your desired page. 
-            You can 
-            <a href="<?php echo esc_attr( admin_url('post-new.php?post_type=page') ); ?>">
-                Create new page
-            </a> or  Go to 
-            <a href="<?php echo esc_attr( admin_url('edit.php?post_type=page') ); ?>">
-                All Pages
-            </a>
+            <?php if ( ! $is_published ) : ?>
+                <strong><?php esc_html_e( 'First Save Product Table', 'woo-product-table' ); ?></strong> <?php esc_html_e( 'and copy this shortcode to paste into any page.', 'woo-product-table' ); ?>
+            <?php else : ?>
+                <?php esc_html_e( 'Copy and paste this shortcode into any page or post to display the table.', 'woo-product-table' ); ?>
+            <?php endif; ?>
         </p>
 
         <?php
@@ -214,16 +309,17 @@ function wpt_redirect_after_save($location, $post_id) {
 }
 
 
-if( ! function_exists( 'wpt_shortcode_configuration_metabox_save_meta' ) ){
+if( ! function_exists( 'wpt_save_table_meta_from_request' ) ){
 
-    function wpt_shortcode_configuration_metabox_save_meta( $post_id, $post ) { // save the data
-        
-        $nonce = sanitize_text_field( wp_unslash( $_POST['wpt_shortcode_nonce_value'] ?? '' ) );
-        if ( empty($nonce) || ! wp_verify_nonce( $nonce, plugin_basename(__FILE__) ) ) {
-            return;
-        }
-        
-
+    /**
+     * Sanitize and persist Product Table metabox configuration fields from POST request.
+     *
+     * @param int          $post_id Product table post ID.
+     * @param WP_Post|null $post    Post object.
+     * @return void
+     */
+    function wpt_save_table_meta_from_request( $post_id, $post = null ) {
+        $post = $post ?: get_post( $post_id );
         $wpt_import_data = sanitize_text_field( wp_unslash( $_POST['wpt-import-data'] ?? '' ) );
         if( ! empty( $wpt_import_data ) ){
             /**
@@ -236,42 +332,9 @@ if( ! function_exists( 'wpt_shortcode_configuration_metabox_save_meta' ) ){
              * @Date 10.5.2021
              */
             do_action( 'wpto_import_data', $wpt_import_data, $post_id );
-            return;
-        }
-
-        /**
-         * @Hook Filter: wpto_on_save_global_post
-         * To change/Modify $_POST
-         * Before Save Data on Database by update_post_meta() func
-         * @since 6.1.0.5
-         * @Hook_Version: 6.1.0.5
-         */
-
-        $save_tab_array = array(
-            'column_array' => 'column_array',
-            'column_array_tablet' => 'column_array_tablet',
-            'column_array_mobile' => 'column_array_mobile',
-            
-            'enabled_column_array' => 'enabled_column_array',
-            'enabled_column_array_tablet' => 'enabled_column_array_tablet',
-            'enabled_column_array_mobile' => 'enabled_column_array_mobile',
-            
-            'column_settings' => 'column_settings',
-            'column_settings_tablet' => 'column_settings_tablet',
-            'column_settings_mobile' => 'column_settings_mobile',
-            
-            'basics' => 'basics',
-            'table_style' => 'table_style',
-            'conditions' => 'conditions',
-            'mobile' => 'mobile',
-            'search_n_filter' => 'search_n_filter',
-            'pagination' => 'pagination',
-            'config' => 'config',
-        );
-
-        $save_tab_array = apply_filters( 'wpto_save_tab_array', $save_tab_array, $post_id, $post );
-
-        if( ! is_array( $save_tab_array ) || ( is_array( $save_tab_array ) && count( $save_tab_array ) < 1 )){
+            if ( function_exists( 'wpt_get_live_preview_transient_key' ) ) {
+                delete_transient( wpt_get_live_preview_transient_key( $post_id ) );
+            }
             return;
         }
 
@@ -282,226 +345,20 @@ if( ! function_exists( 'wpt_shortcode_configuration_metabox_save_meta' ) ){
          * @Hook_Version: 6.1.0.5
          */
         do_action( 'wpto_on_save_post_before_update_meta', $post_id );
-        
-        /**
-         * In Filter, Availabe Tabs:
-         * tabs: column_array,column_array_tablet,column_array_mobile,enabled_column_array,
-         * enabled_column_array_tablet,enabled_column_array_mobile,
-         * column_settings,column_settings_tablet,column_settings_mobile,
-         * basics,table_style,conditions,mobile,search_n_filter,pagination,config
-         * 
-         * @since 2.9.1
-         */
-        $filtar_args = array(
-            'column_array' => array(
-                'filter' => FILTER_CALLBACK,
-                'flags' => FILTER_REQUIRE_ARRAY,
-                'options' => 'sanitize_text_field'
-            ),
-            'column_array_tablet' => array(
-                'filter' => FILTER_CALLBACK,
-                'flags' => FILTER_REQUIRE_ARRAY,
-                'options' => 'sanitize_text_field'
-            ),
-            'column_array_mobile' => array(
-                'filter' => FILTER_CALLBACK,
-                'flags' => FILTER_REQUIRE_ARRAY,
-                'options' => 'sanitize_text_field'
-            ),
-            'enabled_column_array' => array(
-                'filter' => FILTER_CALLBACK,
-                'flags' => FILTER_REQUIRE_ARRAY,
-                'options' => 'sanitize_text_field'
-            ),
-            'enabled_column_array_tablet' => array(
-                'filter' => FILTER_CALLBACK,
-                'flags' => FILTER_REQUIRE_ARRAY,
-                'options' => 'sanitize_text_field'
-            ),
-            'enabled_column_array_mobile' => array(
-                'filter' => FILTER_CALLBACK,
-                'flags' => FILTER_REQUIRE_ARRAY,
-                'options' => 'sanitize_text_field'
-            ),
-            'column_settings' => array(
-                'filter' => FILTER_CALLBACK,
-                'flags' => FILTER_REQUIRE_ARRAY,
-                'options' => 'wp_kses_post'
-            ),
-            'column_settings_tablet' => array(
-                'filter' => FILTER_CALLBACK,
-                'flags' => FILTER_REQUIRE_ARRAY,
-                'options' => 'wp_kses_post'
-            ),
-            'column_settings_mobile' => array(
-                'filter' => FILTER_CALLBACK,
-                'flags' => FILTER_REQUIRE_ARRAY,
-                'options' => 'wp_kses_post'
-            ),
-            'basics' => array(
-                'filter' => FILTER_CALLBACK,
-                'flags' => FILTER_REQUIRE_ARRAY,
-                'options' => 'wp_kses_post'
-            ),
-            'table_style' => array(
-                'filter' => FILTER_CALLBACK,
-                'flags' => FILTER_REQUIRE_ARRAY,
-                'options' => 'wp_kses_post'
-            ),
-            'conditions' => array(
-                'filter' => FILTER_CALLBACK,
-                'flags' => FILTER_REQUIRE_ARRAY,
-                'options' => 'sanitize_text_field'
-            ),
-            'mobile' => array(
-                'filter' => FILTER_CALLBACK,
-                'flags' => FILTER_REQUIRE_ARRAY,
-                'options' => 'sanitize_text_field'
-            ),
-            'search_n_filter' => array(
-                'filter' => FILTER_CALLBACK,
-                'flags' => FILTER_REQUIRE_ARRAY,
-                'options' => 'wp_kses_post'
-            ),
-            'pagination' => array(
-                'filter' => FILTER_CALLBACK,
-                'flags' => FILTER_REQUIRE_ARRAY,
-                'options' => 'wp_kses_post'
-            ),
-            'config' => array(
-                'filter' => FILTER_CALLBACK,
-                'flags' => FILTER_REQUIRE_ARRAY,
-                'options' => 'wp_kses_post'
-            ),
-        );
-        $filtar_args = apply_filters('wpt_data_save_filter_arr', $filtar_args);
-        $submitte_data = filter_input_array( INPUT_POST, $filtar_args );
 
-        $submitte_data = wpt_remove_empty_value_from_array($submitte_data);
-
-        //Some special Sanitizzze 
-        $table_class = $submitte_data['basics']['table_class'] ?? '';
-        $submitte_data['basics']['table_class'] = sanitize_html_class( $table_class );
-        /********* Column Setting Optimizing Start here ***********/
-
-        //Fixing for tablet setting
-        if( isset( $submitte_data['column_settings_tablet'] ) && ! isset( $submitte_data['enabled_column_array_tablet'] ) ){
-            unset( $submitte_data['column_settings_tablet'] );
+        if ( ! function_exists( 'wpt_parse_table_meta_from_request' ) ) {
+            return;
         }
 
-        
-        //Fixing for mobile setting
-        if( isset( $submitte_data['column_settings_mobile'] ) && ! isset( $submitte_data['enabled_column_array_mobile'] ) ){
-            unset( $submitte_data['column_settings_mobile'] );
+        $parsed_meta = wpt_parse_table_meta_from_request( $post_id, $post );
+        if ( ! is_array( $parsed_meta ) || count( $parsed_meta ) < 1 ) {
+            return;
         }
 
-        //Optimize for Desktop
-        if( isset( $submitte_data['column_settings'] ) && is_array( $submitte_data['column_settings'] ) ){
-            $total_enable_coll_arr = $submitte_data['enabled_column_array'];
-            
-            foreach( $submitte_data['column_settings'] as $each_settings ){
-                $each_settings = isset( $each_settings['items'] ) && is_array( $each_settings['items'] ) ? array_flip( $each_settings['items'] ) : array();
-                $total_enable_coll_arr += $each_settings;
-            }
-            $total_enable_coll_arr = array_keys($total_enable_coll_arr);
-            $total_enable_coll_arr['thumb_variation'] = 'thumb_variation';
-            $total_enable_coll_arr['title_variation'] = 'title_variation';
-            $total_enable_coll_arr['description_off'] = 'description_off';
-
-            foreach( $submitte_data['column_settings'] as $u_key => $Ueach_settings ){
-                if( isset( $submitte_data['column_settings'][$u_key] ) && ! in_array($u_key,$total_enable_coll_arr)){
-                    unset( $submitte_data['column_settings'][$u_key] );
-                }
-            }
-        }
-
-        
-        //Optimize setting for Tablet
-        if( isset( $submitte_data['enabled_column_array_tablet'] ) && isset( $submitte_data['column_settings_tablet'] ) && is_array( $submitte_data['column_settings'] ) ){
-            $total_enable_coll_arr = $submitte_data['enabled_column_array_tablet'];
-            foreach( $submitte_data['column_settings_tablet'] as $each_settings ){
-                $each_settings = isset( $each_settings['items'] ) && is_array( $each_settings['items'] ) ? array_flip( $each_settings['items'] ) : array();
-                $total_enable_coll_arr += $each_settings;
-            }
-            $total_enable_coll_arr = array_keys($total_enable_coll_arr);
-            $total_enable_coll_arr['thumb_variation'] = 'thumb_variation';
-            $total_enable_coll_arr['title_variation'] = 'title_variation';
-            $total_enable_coll_arr['description_off'] = 'description_off';
-
-            foreach( $submitte_data['column_settings_tablet'] as $u_key => $Ueach_settings ){
-                if( isset( $submitte_data['column_settings_tablet'][$u_key] ) && ! in_array($u_key,$total_enable_coll_arr)){
-                    unset( $submitte_data['column_settings_tablet'][$u_key] );
-                }
-            }
-        }
-        //Optimize setting for Mobile
-        if( isset( $submitte_data['enabled_column_array_mobile'] ) && isset( $submitte_data['column_settings_mobile'] ) && is_array( $submitte_data['column_settings'] ) ){
-            $total_enable_coll_arr = $submitte_data['enabled_column_array_mobile'];
-            foreach( $submitte_data['column_settings_mobile'] as $each_settings ){
-                $each_settings = isset( $each_settings['items'] ) && is_array( $each_settings['items'] ) ? array_flip( $each_settings['items'] ) : array();
-                $total_enable_coll_arr += $each_settings;
-            }
-            $total_enable_coll_arr = array_keys($total_enable_coll_arr);
-            $total_enable_coll_arr['thumb_variation'] = 'thumb_variation';
-            $total_enable_coll_arr['title_variation'] = 'title_variation';
-            $total_enable_coll_arr['description_off'] = 'description_off';
-
-            foreach( $submitte_data['column_settings_mobile'] as $u_key => $Ueach_settings ){
-                if( isset( $submitte_data['column_settings_mobile'][$u_key] ) && ! in_array($u_key,$total_enable_coll_arr)){
-                    unset( $submitte_data['column_settings_mobile'][$u_key] );
-                }
-            }
-        }
-        /********* Column Setting Optimizing End here ***********/
-
-
-
-
-
-        /**
-         * @Hook wpto_table_data_on_submit
-         * Save or change data before updated to database.
-         * 
-         * 
-         * Submitted Tata is optimized for column setting actually
-         * We only saving data for column setting for desktop,tablet,mobile
-         * 
-         * @author Saiful Islam <codersaiful@gmail.com>
-         * @since 3.1.0.1
-         */
-        $submitte_data = apply_filters( 'wpto_table_data_on_submit', $submitte_data, $post_id, $save_tab_array );
-
-        /**
-         * To removed empty/false value from full array
-         * currently it's inactivated
-         * 
-         * @since 1.0.4.1
-         */
-        foreach( $save_tab_array as $tab ){
-            
-            /**
-             * Already Filtered using filter_input_arry/filter_var_array
-             * 
-             * @since 2.9.1
-             */
-            $tab_data = isset( $submitte_data[$tab] ) ? $submitte_data[$tab] : false;
-            
-            /**
-             * Hook before save tab data
-             * @Hooked: wpt_data_manipulation_on_save at admin/functions.php
-             */
-            $tab_data = apply_filters( 'wpto_tab_data_on_save', $tab_data, $tab, $post_id, $save_tab_array );
-            
-            /**
-             * Hook for Individual Tab data save.
-             * 
-             * Only for customer use at this moment.
-             */
-            $tab_data = apply_filters( 'wpto_tab_data_on_save_' . $tab, $tab_data, $post_id, $save_tab_array );
-            $tab_data = wpt_remove_empty_value_from_array( $tab_data );
+        foreach ( $parsed_meta as $tab => $tab_data ) {
             update_post_meta( $post_id, $tab, $tab_data );
         }
-        
+
         /**
          * @Hook Action: wpto_on_save_post
          * To change data when Form will save.
@@ -509,8 +366,122 @@ if( ! function_exists( 'wpt_shortcode_configuration_metabox_save_meta' ) ){
          * @Hook_Version: 6.1.0.5
          */
         do_action( 'wpto_on_save_post', $post_id );
+
+        if ( function_exists( 'wpt_get_live_preview_transient_key' ) ) {
+            delete_transient( wpt_get_live_preview_transient_key( $post_id ) );
+        }
+    }
+}
+
+if( ! function_exists( 'wpt_shortcode_configuration_metabox_save_meta' ) ){
+
+    function wpt_shortcode_configuration_metabox_save_meta( $post_id, $post ) { // save the data
+        $nonce = sanitize_text_field( wp_unslash( $_POST['wpt_shortcode_nonce_value'] ?? '' ) );
+        if ( empty($nonce) || ! wp_verify_nonce( $nonce, plugin_basename(__FILE__) ) ) {
+            return;
+        }
+
+        wpt_save_table_meta_from_request( $post_id, $post );
+
         //flash rewrite rules
         flush_rewrite_rules();
     }
 }
-add_action( 'save_post', 'wpt_shortcode_configuration_metabox_save_meta', 10, 2 ); // 
+add_action( 'save_post', 'wpt_shortcode_configuration_metabox_save_meta', 10, 2 ); //
+
+if( ! function_exists( 'wpt_render_live_preview_modal' ) ){
+    /**
+     * Render the Demo 1 Live Table Preview modal at root admin_footer level
+     * on the Product Table editor screen to avoid metabox stacking issues.
+     *
+     * @return void
+     */
+    function wpt_render_live_preview_modal(){
+        if ( ! function_exists( 'get_current_screen' ) ) {
+            return;
+        }
+        $screen = get_current_screen();
+        if ( ! $screen ) {
+            return;
+        }
+        $is_table_screen = ( 'wpt_product_table' === $screen->post_type ) ||
+                           ( strpos( $screen->id, 'wpt' ) !== false ) ||
+                           ( strpos( $screen->id, 'woo-product-table' ) !== false );
+        if ( ! $is_table_screen ) {
+            return;
+        }
+        global $post;
+        $table_id     = isset( $post->ID ) ? absint( $post->ID ) : absint( $_GET['post'] ?? 0 );
+        $embed_url    = $table_id && function_exists( 'wpt_get_live_preview_url' ) ? wpt_get_live_preview_url( $table_id, true ) : '';
+        $external_url = $table_id && function_exists( 'wpt_get_live_preview_url' ) ? wpt_get_live_preview_url( $table_id, false ) : '';
+        $table_title  = $table_id ? get_the_title( $table_id ) : '';
+        $clean_title  = preg_replace( '/[#$%^&*()+=\-\[\]\';,.\/{}|":<>?~\\\\]/', '', $table_title );
+        $shortcode    = $table_id ? sprintf( '[Product_Table id="%d" name="%s"]', $table_id, esc_attr( $clean_title ) ) : '';
+        ?>
+        <div id="wpt-live-preview-backdrop" class="wpt-lp-backdrop" data-embed-url="<?php echo esc_url( $embed_url ); ?>" data-external-url="<?php echo esc_url( $external_url ); ?>" role="dialog" aria-modal="true" aria-labelledby="wpt-lp-modal-heading" hidden>
+            <div class="wpt-lp-modal">
+                <div class="wpt-lp-head">
+                    <div class="wpt-lp-head-left">
+                        <span class="wpt-lp-head-icon" aria-hidden="true">
+                            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M2 12s3-7 10-7 10 7 10 7-3 7-10 7-10-7-10-7Z"/><circle cx="12" cy="12" r="3"/></svg>
+                        </span>
+                        <h3 id="wpt-lp-modal-heading" class="wpt-lp-title">
+                            <?php esc_html_e( 'Live Table Preview', 'woo-product-table' ); ?>
+                            <span id="wpt-lp-table-title" class="wpt-lp-table-name"><?php echo $table_title ? '— ' . esc_html( $table_title ) : ''; ?></span>
+                        </h3>
+                    </div>
+                    <button type="button" id="wpt-lp-close-btn" class="wpt-lp-close-btn" aria-label="<?php esc_attr_e( 'Close preview', 'woo-product-table' ); ?>">
+                        &times;
+                    </button>
+                </div>
+
+                <div class="wpt-lp-toolbar">
+                    <div class="wpt-lp-toolbar-left">
+                        <span id="wpt-lp-status" class="wpt-lp-status is-syncing">
+                            <span class="wpt-lp-dot" aria-hidden="true"></span>
+                            <span class="wpt-lp-status-text"><?php esc_html_e( 'Loading preview...', 'woo-product-table' ); ?></span>
+                        </span>
+                        <button type="button" id="wpt-lp-refresh-btn" class="wpt-lp-tool-btn">
+                            <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12a9 9 0 1 1-9-9c2.52 0 4.93 1 6.74 2.74L21 8"/><path d="M21 3v5h-5"/></svg>
+                            <span><?php esc_html_e( 'Refresh Preview', 'woo-product-table' ); ?></span>
+                        </button>
+                    </div>
+
+                    <div class="wpt-lp-toolbar-center">
+                        <div class="wpt-lp-shortcode-pill" id="wpt-lp-shortcode-wrap" style="<?php echo empty( $shortcode ) ? 'display:none;' : ''; ?>">
+                            <span class="wpt-lp-shortcode-tag"><?php esc_html_e( 'Shortcode', 'woo-product-table' ); ?></span>
+                            <code id="wpt-lp-shortcode-val" class="wpt-lp-shortcode-code" title="<?php esc_attr_e( 'Click to copy shortcode', 'woo-product-table' ); ?>"><?php echo esc_html( $shortcode ); ?></code>
+                            <button type="button" id="wpt-lp-copy-shortcode" class="wpt-lp-copy-btn" data-shortcode="<?php echo esc_attr( $shortcode ); ?>" title="<?php esc_attr_e( 'Copy shortcode to clipboard', 'woo-product-table' ); ?>">
+                                <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
+                                <span class="wpt-copy-text"><?php esc_html_e( 'Copy', 'woo-product-table' ); ?></span>
+                            </button>
+                        </div>
+                    </div>
+
+                    <div class="wpt-lp-toolbar-right">
+                        <div class="wpt-lp-device-group" role="group" aria-label="<?php esc_attr_e( 'Preview device width', 'woo-product-table' ); ?>">
+                            <button type="button" class="wpt-lp-device-btn active" data-device="desktop"><?php esc_html_e( 'Desktop', 'woo-product-table' ); ?></button>
+                            <button type="button" class="wpt-lp-device-btn" data-device="tablet"><?php esc_html_e( 'Tablet', 'woo-product-table' ); ?></button>
+                            <button type="button" class="wpt-lp-device-btn" data-device="mobile"><?php esc_html_e( 'Mobile', 'woo-product-table' ); ?></button>
+                        </div>
+                        <a href="<?php echo esc_url( $external_url ?: '#' ); ?>" id="wpt-lp-external-link" class="wpt-lp-tool-btn" target="_blank" rel="noopener noreferrer">
+                            <span><?php esc_html_e( 'Open in New Tab', 'woo-product-table' ); ?> &nearr;</span>
+                        </a>
+                    </div>
+                </div>
+
+                <div class="wpt-lp-stage">
+                    <div id="wpt-lp-viewport" class="wpt-lp-viewport is-desktop">
+                        <div id="wpt-lp-loading" class="wpt-lp-loading">
+                            <span class="wpt-lp-spinner" aria-hidden="true"></span>
+                            <span id="wpt-lp-loading-text"><?php esc_html_e( 'Rendering live table preview...', 'woo-product-table' ); ?></span>
+                        </div>
+                        <iframe id="wpt-lp-iframe" name="wpt_lp_iframe" class="wpt-lp-iframe" title="<?php esc_attr_e( 'Woo Product Table Live Preview', 'woo-product-table' ); ?>"></iframe>
+                    </div>
+                </div>
+            </div>
+        </div>
+        <?php
+    }
+}
+add_action( 'admin_footer', 'wpt_render_live_preview_modal' );
