@@ -1037,6 +1037,7 @@ jQuery(function($) {
                 url: ajax_url,
                 data: {
                     action: 'wpt_ajax_mulitple_add_to_cart',
+                    nonce: WPT_DATA.nonce,
                     products: products_data,
                 },
                 complete: function(){
@@ -2122,6 +2123,7 @@ jQuery(function($) {
                 url: ajax_url,
                 data: {
                     action: 'wpt_ajax_mulitple_add_to_cart',
+                    nonce: WPT_DATA.nonce,
                     products: products_data,
                 },
                 complete: function(){

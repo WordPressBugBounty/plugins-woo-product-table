@@ -4,7 +4,7 @@ Donate link: https://donate.stripe.com/4gw2bB2Pzdjd8mYfYZ
 Tags: woo product table, wc product table, woo table, woocommerce product table, product table
 Requires at least: 6.2
 Tested up to: 7.1
-Stable tag: 6.1.7
+Stable tag: 6.1.8
 Requires PHP: 7.4
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
@@ -307,6 +307,13 @@ You can easily show specific category products. While creating new table click o
 10. Template Selection list on Dashboard
 
 == Changelog ==
+
+= 6.1.8 =
+* Security: Fixed Cross Site Scripting (XSS) issue in the "Add all selected to cart" AJAX action. Credit: Kanokwut Thanadkarn (BMSP) via Patchstack.
+* Security: Nonce check added for multiple add to cart AJAX request.
+* Security: Variation attributes are now accepted only for a real variation of the variable product, with the product's own attributes. Everything else is dropped.
+* Security: additional_json is sanitized, and cart meta filter no longer receives the raw request array.
+* Code optimized.
 
 = 6.1.7 =
 * New: Live Preview added.

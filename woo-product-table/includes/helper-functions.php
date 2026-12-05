@@ -21,7 +21,7 @@ if( ! function_exists( 'wpt_ajax_add_to_cart' ) ){
         $variation_id   = ( isset($data['variation_id']) && !empty( $data['variation_id']) ? absint( $data['variation_id'] ) : false );
         $variation      = ( isset($data['variation']) && !empty( $data['variation']) ? sanitize_text_field( $data['variation'] ) : false );
         $custom_message = ( isset($data['wpt_custom_message']) && !empty( $data['wpt_custom_message']) ? sanitize_text_field( $data['wpt_custom_message'] ) : false );
-        $additinal_json = ( isset($data['additional_json']) && !empty( $data['additional_json']) ? $data['additional_json'] : false );
+        $additinal_json = ( isset($data['additional_json']) && !empty( $data['additional_json']) ? wpt_sanitize_deep( $data['additional_json'] ) : false );
 
         $cart_item_data = array(); //Set default value array
 
@@ -38,7 +38,15 @@ if( ! function_exists( 'wpt_ajax_add_to_cart' ) ){
             $cart_item_data['unique_key'] = md5( $product_id . $variation_id . '_' .$custom_message );
         }
 
-        $cart_item_data = apply_filters('wpto_cart_meta_by_additional_json', $cart_item_data, $additinal_json, $product_id, $data);
+        $safe_data = array(
+            'product_id'         => $product_id,
+            'quantity'           => $quantity,
+            'variation_id'       => $variation_id,
+            'variation'          => $variation,
+            'wpt_custom_message' => $custom_message,
+            'additional_json'    => $additinal_json,
+        );
+        $cart_item_data = apply_filters('wpto_cart_meta_by_additional_json', $cart_item_data, $additinal_json, $product_id, $safe_data);
 
         wpt_adding_to_cart( $product_id, $quantity, $variation_id, $variation, $cart_item_data );
 
@@ -85,6 +93,98 @@ add_action( 'wp_ajax_wpt_fragment_empty_cart', 'wpt_fragment_empty_cart' );
 add_action( 'wp_ajax_nopriv_wpt_fragment_empty_cart', 'wpt_fragment_empty_cart' );
 
 
+if( ! function_exists( 'wpt_sanitize_deep' ) ){
+
+    /**
+     * Recursively sanitize a value coming from request data.
+     * Arrays keep their (sanitized) keys, every scalar goes through sanitize_text_field().
+     * Objects and other types are dropped.
+     *
+     * @since 6.1.8
+     * @param mixed $value
+     * @param int   $depth Recursion limit, so a huge nested payload can not be abused.
+     * @return mixed
+     */
+    function wpt_sanitize_deep( $value, $depth = 0 ){
+
+        if( is_array( $value ) ){
+            if( $depth > 5 ) return array();
+            $clean = array();
+            foreach( $value as $key => $val ){
+                $clean[ is_string( $key ) ? sanitize_text_field( $key ) : $key ] = wpt_sanitize_deep( $val, $depth + 1 );
+            }
+            return $clean;
+        }
+
+        if( is_scalar( $value ) ){
+            return sanitize_text_field( (string) $value );
+        }
+
+        return '';
+    }
+}
+
+if( ! function_exists( 'wpt_get_valid_variation_attributes' ) ){
+
+    /**
+     * Variation attributes array comes from the browser, so it can never be trusted.
+     * Only a real variation of the given variable product is allowed, and only the
+     * attributes which that product itself defines (with an allowed value) are kept.
+     * For anything else (simple product, fake variation_id, unknown key) it returns an empty array.
+     *
+     * @since 6.1.8
+     * @param int   $product_id   Parent (variable) product id.
+     * @param int   $variation_id Variation id.
+     * @param mixed $variation    Raw variation attributes from request.
+     * @return array Sanitized attributes, key format: attribute_{name}
+     */
+    function wpt_get_valid_variation_attributes( $product_id = 0, $variation_id = 0, $variation = array() ){
+
+        $product_id   = absint( $product_id );
+        $variation_id = absint( $variation_id );
+
+        if( ! $product_id || ! $variation_id || ! is_array( $variation ) || empty( $variation ) ){
+            return array();
+        }
+
+        $variation_product = wc_get_product( $variation_id );
+        if( ! $variation_product || ! ( $variation_product instanceof WC_Product_Variation ) || (int) $variation_product->get_parent_id() !== $product_id ){
+            return array();
+        }
+
+        $parent = wc_get_product( $product_id );
+        if( ! ( $parent instanceof WC_Product_Variable ) ){
+            return array();
+        }
+
+        $own_attributes = $variation_product->get_variation_attributes(); // attribute_{name} => value ('' = any)
+        $parent_options = array();
+        foreach( $parent->get_variation_attributes() as $name => $options ){
+            $parent_options[ 'attribute_' . sanitize_title( $name ) ] = array_map( 'sanitize_title', array_map( 'strval', (array) $options ) );
+        }
+
+        $valid = array();
+        foreach( $variation as $key => $value ){
+            if( ! is_string( $key ) || ! is_scalar( $value ) ) continue;
+
+            $key   = sanitize_text_field( $key );
+            $value = sanitize_text_field( (string) $value );
+
+            if( ! isset( $own_attributes[ $key ] ) || ! isset( $parent_options[ $key ] ) ) continue;
+
+            if( $own_attributes[ $key ] !== '' ){
+                //This variation fixes the value, so we use its own value. Nothing from request.
+                $valid[ $key ] = $own_attributes[ $key ];
+            }elseif( in_array( sanitize_title( $value ), $parent_options[ $key ], true ) ){
+                //"Any" attribute. User can choose, but only from product's own options.
+                $valid[ $key ] = $value;
+            }
+        }
+
+        return $valid;
+    }
+}
+
 if( ! function_exists( 'wpt_ajax_multiple_add_to_cart' ) ){
 
     /**
@@ -97,6 +197,11 @@ if( ! function_exists( 'wpt_ajax_multiple_add_to_cart' ) ){
      * return Void
      */
     function wpt_ajax_multiple_add_to_cart() {
+
+        //Nonce is printed by plugin as WPT_DATA.nonce and sent by custom.js
+        if( ! check_ajax_referer( WPT_PLUGIN_FOLDER_NAME, 'nonce', false ) ){
+            wp_send_json_error( array( 'message' => esc_html__( 'Security check failed. Please refresh the page and try again.', 'woo-product-table' ) ), 403 );
+        }
 
         $data = filter_input_array(INPUT_POST);
         if ( is_array( $data ) ) {
@@ -133,6 +238,8 @@ if( ! function_exists( 'wpt_adding_to_cart' ) ){
      */
     function wpt_adding_to_cart( $product_id = 0, $quantity = 1, $variation_id = 0, $variation = array(), $cart_item_data = array() ){
 
+        //Last gate: nothing except valid attributes of a real variation reaches WooCommerce's cart (and order item meta).
+        $variation = wpt_get_valid_variation_attributes( $product_id, $variation_id, $variation );
         $cart_item_data = apply_filters('wpto_adding_time_cart_meta', $cart_item_data, $product_id, $quantity, $variation_id);
         $validation = apply_filters( 'woocommerce_add_to_cart_validation', true, $product_id, $quantity, $variation_id, $variation, $cart_item_data );     
         if( $validation && WC()->cart->add_to_cart( $product_id, $quantity, $variation_id, $variation, $cart_item_data ) ){
@@ -182,11 +289,12 @@ if( ! function_exists( 'wpt_adding_to_cart_multiple_items' ) ){
                 $product_id = ( isset($product['product_id']) && !empty( $product['product_id'] ) ? absint( $product['product_id'] ) : false );
                 $quantity = ( isset($product['quantity']) && !empty( $product['quantity'] ) && is_numeric( $product['quantity'] ) ? sanitize_text_field( $product['quantity'] ) : 1 );
                 $variation_id = ( isset($product['variation_id']) && !empty( $product['variation_id'] ) ? absint( $product['variation_id'] ) : false );
-                $variation = ( isset($product['variation']) && !empty( $product['variation'] ) ? $product['variation'] : false );
+                //Only valid attributes of a real variation of this product. Anything else is dropped.
+                $variation = ( isset($product['variation']) && !empty( $product['variation'] ) ? wpt_get_valid_variation_attributes( $product_id, $variation_id, $product['variation'] ) : array() );
 
                 //Added at @Since 1.9
                 $custom_message = ( isset($product['wpt_custom_message']) && !empty( $product['wpt_custom_message'] ) ? $product['wpt_custom_message'] : false );
-                $additinal_json = ( isset($product['additional_json']) && !empty( $product['additional_json']) ? $product['additional_json'] : false );
+                $additinal_json = ( isset($product['additional_json']) && !empty( $product['additional_json']) ? wpt_sanitize_deep( $product['additional_json'] ) : false );
 
                 //Added at @Since 1.9
                 $cart_item_data = false; //Set default value false, if found Custom message, than it will generate true
@@ -207,7 +315,16 @@ if( ! function_exists( 'wpt_adding_to_cart_multiple_items' ) ){
                     $cart_item_data['unique_key'] = md5( $product_id . $string_for_var . '_' .$custom_message );
                 }
 
-                $cart_item_data = apply_filters('wpto_cart_meta_by_additional_json', $cart_item_data, $additinal_json, $product_id, $product);
+                //Filter gets only validated fields, not the raw request array.
+                $safe_product = array(
+                    'product_id'         => $product_id,
+                    'quantity'           => $quantity,
+                    'variation_id'       => $variation_id,
+                    'variation'          => $variation,
+                    'wpt_custom_message' => $custom_message,
+                    'additional_json'    => $additinal_json,
+                );
+                $cart_item_data = apply_filters('wpto_cart_meta_by_additional_json', $cart_item_data, $additinal_json, $product_id, $safe_product);
 
                 wpt_adding_to_cart( $product_id, $quantity, $variation_id, $variation, $cart_item_data );
                 $serial++;
