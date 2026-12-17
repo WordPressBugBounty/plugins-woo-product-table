@@ -56,6 +56,124 @@ class Base{
     }
 
     /**
+     * Allowlist + sanitize the "args" array sent by the front-end AJAX request.
+     *
+     * "args" is merged into WP_Query, so it must never be trusted as it is.
+     * (e.g. args[date_query][before][relation] was reaching the SQL WHERE clause.)
+     * Only the keys our own search box / filter sends are accepted, with strict
+     * value checks. Everything else (date_query, post__in, author, meta_key,
+     * suppress_filters, any unknown key etc) is dropped.
+     *
+     * @param mixed $args Raw args from $_POST.
+     * @return array Safe args.
+     * @since 6.1.9
+     */
+    protected function sanitize_ajax_args( $args ){
+        if( ! is_array( $args ) ) return [];
+
+        $allowed_keys = apply_filters( 'wpt_allowed_ajax_args_keys', array( 's', 'orderby', 'on_sale', 'tax_query', 'meta_query', 'base_link' ) );
+        $safe = array();
+        foreach( $args as $key => $value ){
+            if( ! is_string( $key ) || ! in_array( $key, $allowed_keys, true ) ) continue;
+
+            switch( $key ){
+                case 'tax_query':
+                    $value = $this->sanitize_ajax_query_clause( $value, 'tax' );
+                    break;
+                case 'meta_query':
+                    $value = $this->sanitize_ajax_query_clause( $value, 'meta' );
+                    break;
+                case 'orderby':
+                case 'on_sale':
+                    //Plain words only: letters, numbers, space, underscore, dash and comma.
+                    $value = is_scalar( $value ) ? preg_replace( '/[^A-Za-z0-9_ ,\-]/', '', (string) $value ) : '';
+                    break;
+                default: // s, base_link and any key allowed by the filter.
+                    $value = is_scalar( $value ) ? sanitize_text_field( (string) $value ) : '';
+                    break;
+            }
+
+            $safe[ $key ] = $value;
+        }
+        return $safe;
+    }
+
+    /**
+     * Sanitize a tax_query / meta_query clause recursively, using an allowlist of keys and values.
+     *
+     * @param mixed  $clause Raw clause.
+     * @param string $type   'tax' or 'meta'.
+     * @param int    $depth  Current nesting level.
+     * @return array
+     * @since 6.1.9
+     */
+    protected function sanitize_ajax_query_clause( $clause, $type = 'tax', $depth = 0 ){
+        if( ! is_array( $clause ) || $depth > 3 ) return [];
+
+        $scalar_keys = $type === 'tax'
+            ? array( 'taxonomy', 'field', 'operator', 'include_children' )
+            : array( 'key', 'compare', 'type' );
+        $operators = $type === 'tax'
+            ? array( 'IN', 'NOT IN', 'AND', 'EXISTS', 'NOT EXISTS' )
+            : array( '=', '!=', '>', '>=', '<', '<=', 'LIKE', 'NOT LIKE', 'IN', 'NOT IN', 'BETWEEN', 'NOT BETWEEN', 'EXISTS', 'NOT EXISTS' );
+        $fields = array( 'term_id', 'id', 'slug', 'name', 'term_taxonomy_id' );
+        $meta_types = array( 'NUMERIC', 'BINARY', 'CHAR', 'DATE', 'DATETIME', 'DECIMAL', 'SIGNED', 'TIME', 'UNSIGNED' );
+
+        $safe = array();
+        foreach( $clause as $key => $item ){
+            if( $key === 'relation' ){
+                $safe['relation'] = is_string( $item ) && strtoupper( $item ) === 'OR' ? 'OR' : 'AND';
+                continue;
+            }
+
+            // Nested clause (numeric index).
+            if( is_int( $key ) || ( is_string( $key ) && ctype_digit( $key ) ) ){
+                $child = $this->sanitize_ajax_query_clause( $item, $type, $depth + 1 );
+                if( ! empty( $child ) ) $safe[] = $child;
+                continue;
+            }
+
+            if( in_array( $key, $scalar_keys, true ) ){
+                if( ! is_scalar( $item ) ) continue;
+                $item = sanitize_text_field( (string) $item );
+                if( $key === 'operator' || $key === 'compare' ){
+                    $item = strtoupper( $item );
+                    if( ! in_array( $item, $operators, true ) ) continue;
+                }
+                if( $key === 'field' && ! in_array( $item, $fields, true ) ) continue;
+                if( $key === 'type' ){
+                    $item = strtoupper( $item );
+                    if( ! in_array( $item, $meta_types, true ) && strpos( $item, 'DECIMAL(' ) !== 0 ) continue;
+                }
+                if( $key === 'taxonomy' ) $item = sanitize_key( $item );
+                $safe[ $key ] = $item;
+                continue;
+            }
+
+            if( $type === 'tax' && $key === 'terms' ){
+                $terms = is_array( $item ) ? $item : array( $item );
+                $safe['terms'] = array_values( array_filter( array_map( function( $term ){
+                    return is_scalar( $term ) ? sanitize_text_field( (string) $term ) : '';
+                }, $terms ), 'strlen' ) );
+                continue;
+            }
+
+            if( $type === 'meta' && $key === 'value' ){
+                if( is_array( $item ) ){
+                    $safe['value'] = array_values( array_map( function( $v ){
+                        return is_scalar( $v ) ? sanitize_text_field( (string) $v ) : '';
+                    }, $item ) );
+                }elseif( is_scalar( $item ) ){
+                    $safe['value'] = sanitize_text_field( (string) $item );
+                }
+                continue;
+            }
+            // Any other key is dropped.
+        }
+        return $safe;
+    }
+
+    /**
      * Add new array inside an existing array to the specific poistion.
      * Bydeautl, for not found, new array will at the bottom.
      * although It's possible to add at the first, for that

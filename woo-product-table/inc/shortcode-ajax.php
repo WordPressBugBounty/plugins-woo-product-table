@@ -35,6 +35,7 @@ class Shortcode_Ajax extends Shortcode{
 
         $args = wp_unslash( $this->post_params['args'] ?? [] );
         $others = wp_unslash( $this->post_params['others'] ?? [] );
+        $args = $this->sanitize_ajax_args( $args ); //Allowlist only. Never merge raw request args into WP_Query.
         $args = $this->arrayFilter( $args );
         $temp_args = $args;
         unset($temp_args['base_link']);

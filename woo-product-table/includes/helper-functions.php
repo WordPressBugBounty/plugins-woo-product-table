@@ -1,5 +1,29 @@
 <?php
 
+if( ! function_exists( 'wpt_sanitize_custom_message' ) ){
+    /**
+     * One place to clean the customer's custom message (Message field of the table).
+     * Used by every add to cart path. Save clean plain text only. Escaping is done
+     * on output by WooCommerce, so do not esc_html() here (it would double encode).
+     *
+     * @param mixed $message Raw message from request.
+     * @return string|false Clean message or false when empty.
+     * @since 6.1.9
+     */
+    function wpt_sanitize_custom_message( $message ){
+        if( ! is_scalar( $message ) ) return false;
+
+        $message = sanitize_text_field( wp_unslash( (string) $message ) );
+
+        $max_length = absint( apply_filters( 'wpt_custom_message_max_length', 200 ) );
+        if( $max_length > 0 ){
+            $message = function_exists( 'mb_substr' ) ? mb_substr( $message, 0, $max_length ) : substr( $message, 0, $max_length );
+        }
+
+        return $message !== '' ? $message : false;
+    }
+}
+
 if( ! function_exists( 'wpt_ajax_add_to_cart' ) ){
 
     /**
@@ -20,13 +44,12 @@ if( ! function_exists( 'wpt_ajax_add_to_cart' ) ){
         $quantity       = ( isset($data['quantity']) && !empty( $data['quantity']) && is_numeric($data['quantity']) ? sanitize_text_field( $data['quantity'] ) : 1 );
         $variation_id   = ( isset($data['variation_id']) && !empty( $data['variation_id']) ? absint( $data['variation_id'] ) : false );
         $variation      = ( isset($data['variation']) && !empty( $data['variation']) ? sanitize_text_field( $data['variation'] ) : false );
-        $custom_message = ( isset($data['wpt_custom_message']) && !empty( $data['wpt_custom_message']) ? sanitize_text_field( $data['wpt_custom_message'] ) : false );
+        $custom_message = ( isset($data['wpt_custom_message']) && !empty( $data['wpt_custom_message']) ? wpt_sanitize_custom_message( $data['wpt_custom_message'] ) : false );
         $additinal_json = ( isset($data['additional_json']) && !empty( $data['additional_json']) ? wpt_sanitize_deep( $data['additional_json'] ) : false );
 
         $cart_item_data = array(); //Set default value array
 
         if( $custom_message && !empty( $custom_message ) ){
-            $custom_message = esc_html( $custom_message );
 
             /**
              * Custom Message for Product Adding
@@ -293,7 +316,7 @@ if( ! function_exists( 'wpt_adding_to_cart_multiple_items' ) ){
                 $variation = ( isset($product['variation']) && !empty( $product['variation'] ) ? wpt_get_valid_variation_attributes( $product_id, $variation_id, $product['variation'] ) : array() );
 
                 //Added at @Since 1.9
-                $custom_message = ( isset($product['wpt_custom_message']) && !empty( $product['wpt_custom_message'] ) ? $product['wpt_custom_message'] : false );
+                $custom_message = ( isset($product['wpt_custom_message']) && !empty( $product['wpt_custom_message'] ) ? wpt_sanitize_custom_message( $product['wpt_custom_message'] ) : false );
                 $additinal_json = ( isset($product['additional_json']) && !empty( $product['additional_json']) ? wpt_sanitize_deep( $product['additional_json'] ) : false );
 
                 //Added at @Since 1.9
@@ -302,8 +325,6 @@ if( ! function_exists( 'wpt_adding_to_cart_multiple_items' ) ){
                 if( $custom_message ){
                     //Added at 2.1
                     $string_for_var = '_var' . $variation && is_array( $variation ) ? implode( '_', $variation ) : $product_id  . '_'; //implode( '_', $variation )
-
-                    $custom_message = esc_html( $custom_message );
 
                     /**
                      * Custom Message for Product Adding
@@ -385,7 +406,7 @@ if( ! function_exists( 'wpt_save_custom_message_field' ) ){
      */
     function wpt_save_custom_message_field( $cart_item_data, $product_id ) {
         $post_request = filter_input_array( INPUT_POST );
-        $wpt_custom_message = sanitize_text_field(wp_unslash( $post_request['wpt_custom_message'] ?? ''));
+        $wpt_custom_message = wpt_sanitize_custom_message( $post_request['wpt_custom_message'] ?? '' );
 
         if( ! empty( $wpt_custom_message ) ) {
             $cart_item_data[ 'wpt_custom_message' ] =  $wpt_custom_message;

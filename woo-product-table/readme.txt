@@ -4,7 +4,7 @@ Donate link: https://donate.stripe.com/4gw2bB2Pzdjd8mYfYZ
 Tags: woo product table, wc product table, woo table, woocommerce product table, product table
 Requires at least: 6.2
 Tested up to: 7.1
-Stable tag: 6.1.8
+Stable tag: 6.1.9
 Requires PHP: 7.4
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
@@ -307,6 +307,13 @@ You can easily show specific category products. While creating new table click o
 10. Template Selection list on Dashboard
 
 == Changelog ==
+
+= 6.1.9 =
+* Security: Fixed unauthenticated SQL Injection via the "args[date_query]" parameter of the table AJAX request (wpt_load_both). Credit: Mohamed Amgad Khater (mamgad) via Wordfence.
+* Security: AJAX "args" are now allowlisted and sanitized (only search, order, on-sale, tax_query and meta_query are accepted) before reaching WP_Query.
+* Security: Custom message field is now cleaned by one shared function (plain text only, 200 characters limit) in every add to cart path. Limit can be changed with the "wpt_custom_message_max_length" filter.
+* Code optimized.
+* Pro 10.0.1: Security: Cascade filter AJAX request now accepts only allowlisted and sanitized "args" (same fix as above). Requires this free version 6.1.9 or later.
 
 = 6.1.8 =
 * Security: Fixed Cross Site Scripting (XSS) issue in the "Add all selected to cart" AJAX action. Credit: Kanokwut Thanadkarn (BMSP) via Patchstack.
